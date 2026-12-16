@@ -13,8 +13,8 @@ React Native 0.88, Expo 58, TypeScript, React Navigation, Context API y AsyncSto
 ## Instalación
 
 ```bash
-git clone https://github.com/HansJeffAS/laboratorio-electr-nica.git
-cd laboratorio-electr-nica
+git clone https://github.com/HansJeffAS/laboratorio-electronica.git
+cd laboratorio-electronica
 npm install
 npx expo start
 ```
