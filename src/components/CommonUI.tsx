@@ -10,7 +10,10 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { CARD_SHADOW, COLORS } from '../theme/colors';
 import { UserRole } from '../types/lab';
 
@@ -143,63 +146,76 @@ export const EmptyState: React.FC<{
   </View>
 );
 
-// Bottom sheet shared by every form: it stays above the keyboard and the system
-// bars on both platforms, and keeps the error and the buttons always visible.
-export const SheetModal: React.FC<{
-  visible: boolean;
+interface SheetProps {
   onClose: () => void;
   title: string;
   error?: string | null;
   footer?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ visible, onClose, title, error, footer, children }) => {
+}
+
+// Must render inside the SafeAreaProvider of SheetModal to get the modal insets
+const SheetContent: React.FC<SheetProps> = ({
+  onClose,
+  title,
+  error,
+  footer,
+  children,
+}) => {
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.sheetOverlay, { paddingTop: insets.top + 16 }]}
     >
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={[styles.sheetOverlay, { paddingTop: insets.top + 16 }]}
-      >
-        <View
-          style={[
-            styles.sheetCard,
-            { paddingBottom: Math.max(insets.bottom, 12) + 4 },
-          ]}
-        >
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{title}</Text>
-            <TouchableOpacity
-              onPress={onClose}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar"
-            >
-              <Ionicons name="close" size={26} color={COLORS.textSecondary} />
-            </TouchableOpacity>
-          </View>
-          <ScrollView
-            style={styles.sheetScroll}
-            contentContainerStyle={styles.sheetContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
+      <View style={[styles.sheetCard, { paddingBottom: insets.bottom + 12 }]}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>{title}</Text>
+          <TouchableOpacity
+            onPress={onClose}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar"
           >
-            {children}
-          </ScrollView>
-          {error ? <Text style={styles.sheetError}>{error}</Text> : null}
-          {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
+            <Ionicons name="close" size={26} color={COLORS.textSecondary} />
+          </TouchableOpacity>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        <ScrollView
+          style={styles.sheetScroll}
+          contentContainerStyle={styles.sheetContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+        {error ? <Text style={styles.sheetError}>{error}</Text> : null}
+        {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
+      </View>
+    </KeyboardAvoidingView>
   );
 };
+
+// Bottom sheet shared by every form. On Android a modal is a separate window that
+// can extend behind the system buttons even when the main screen does not, so it
+// needs its own SafeAreaProvider to measure the space they take.
+export const SheetModal: React.FC<SheetProps & { visible: boolean }> = ({
+  visible,
+  ...sheet
+}) => (
+  <Modal
+    visible={visible}
+    animationType="slide"
+    transparent
+    statusBarTranslucent
+    navigationBarTranslucent
+    onRequestClose={sheet.onClose}
+  >
+    <SafeAreaProvider>
+      <SheetContent {...sheet} />
+    </SafeAreaProvider>
+  </Modal>
+);
 
 const styles = StyleSheet.create({
   sheetOverlay: {
