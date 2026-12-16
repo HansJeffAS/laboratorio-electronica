@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLab } from '../context/LabContext';
 import { COLORS } from '../theme/colors';
 import { DashboardScreen } from '../screens/DashboardScreen';
@@ -27,8 +28,8 @@ const HeaderRoleBadge: React.FC = () => {
     currentUser.role === 'admin'
       ? 'Admin'
       : currentUser.role === 'profesor'
-      ? 'Profesor'
-      : 'Alumno';
+        ? 'Profesor'
+        : 'Alumno';
   return (
     <View style={styles.headerBadge}>
       <Text style={styles.headerBadgeText}>{label}</Text>
@@ -38,6 +39,7 @@ const HeaderRoleBadge: React.FC = () => {
 
 export const AppNavigator: React.FC = () => {
   const { isLoading } = useLab();
+  const insets = useSafeAreaInsets();
 
   if (isLoading) {
     return (
@@ -58,12 +60,13 @@ export const AppNavigator: React.FC = () => {
           headerRight: () => <HeaderRoleBadge />,
           tabBarActiveTintColor: COLORS.primary,
           tabBarInactiveTintColor: COLORS.textMuted,
+          tabBarHideOnKeyboard: true,
+          tabBarAllowFontScaling: false,
           tabBarStyle: {
             backgroundColor: COLORS.surface,
             borderTopColor: COLORS.border,
-            height: 60,
-            paddingBottom: 6,
-            paddingTop: 4,
+            // The system bar inset is added so the tabs are never covered
+            height: 58 + insets.bottom,
           },
           tabBarLabelStyle: {
             fontSize: 11,
@@ -72,7 +75,10 @@ export const AppNavigator: React.FC = () => {
           tabBarIcon: ({ color, size, focused }) => {
             const iconMap: Record<
               keyof RootTabParamList,
-              { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }
+              {
+                active: keyof typeof Ionicons.glyphMap;
+                inactive: keyof typeof Ionicons.glyphMap;
+              }
             > = {
               Inicio: { active: 'home', inactive: 'home-outline' },
               Turnos: { active: 'calendar', inactive: 'calendar-outline' },
@@ -97,17 +103,17 @@ export const AppNavigator: React.FC = () => {
         <Tab.Screen
           name="Inicio"
           component={DashboardScreen}
-          options={{ title: 'Lab Electrónica' }}
+          options={{ title: 'Lab Electrónica', tabBarLabel: 'Inicio' }}
         />
         <Tab.Screen
           name="Turnos"
           component={ShiftsScreen}
-          options={{ title: 'Turnos Docentes' }}
+          options={{ title: 'Turnos Docentes', tabBarLabel: 'Turnos' }}
         />
         <Tab.Screen
           name="AccesoLibre"
           component={FreeAccessScreen}
-          options={{ title: 'Acceso Libre', tabBarLabel: 'Acceso Libre' }}
+          options={{ title: 'Acceso Libre', tabBarLabel: 'Acceso' }}
         />
         <Tab.Screen
           name="Inventario"

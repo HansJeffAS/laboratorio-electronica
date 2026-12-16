@@ -1,5 +1,8 @@
 import React from 'react';
 import {
+  KeyboardAvoidingView,
+  Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -7,6 +10,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CARD_SHADOW, COLORS } from '../theme/colors';
 import { UserRole } from '../types/lab';
 
@@ -80,7 +84,11 @@ export const ActionButton: React.FC<{
 }) => {
   const palette = {
     primary: { bg: COLORS.primary, fg: '#FFFFFF', border: COLORS.primary },
-    secondary: { bg: COLORS.primaryLight, fg: COLORS.primary, border: COLORS.primaryLight },
+    secondary: {
+      bg: COLORS.primaryLight,
+      fg: COLORS.primary,
+      border: COLORS.primaryLight,
+    },
     danger: { bg: COLORS.dangerLight, fg: COLORS.danger, border: '#FECACA' },
     success: { bg: COLORS.success, fg: '#FFFFFF', border: COLORS.success },
     warning: { bg: COLORS.warningLight, fg: COLORS.warning, border: '#FDE68A' },
@@ -135,7 +143,109 @@ export const EmptyState: React.FC<{
   </View>
 );
 
+// Bottom sheet shared by every form: it stays above the keyboard and the system
+// bars on both platforms, and keeps the error and the buttons always visible.
+export const SheetModal: React.FC<{
+  visible: boolean;
+  onClose: () => void;
+  title: string;
+  error?: string | null;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ visible, onClose, title, error, footer, children }) => {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={[styles.sheetOverlay, { paddingTop: insets.top + 16 }]}
+      >
+        <View
+          style={[
+            styles.sheetCard,
+            { paddingBottom: Math.max(insets.bottom, 12) + 4 },
+          ]}
+        >
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{title}</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Cerrar"
+            >
+              <Ionicons name="close" size={26} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+          </View>
+          <ScrollView
+            style={styles.sheetScroll}
+            contentContainerStyle={styles.sheetContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+          {error ? <Text style={styles.sheetError}>{error}</Text> : null}
+          {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+};
+
 const styles = StyleSheet.create({
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 32, 56, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  sheetCard: {
+    flexShrink: 1,
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 16,
+    paddingHorizontal: 16,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 4,
+  },
+  sheetTitle: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  sheetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  sheetContent: {
+    paddingBottom: 12,
+  },
+  sheetError: {
+    color: COLORS.danger,
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  sheetFooter: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 10,
+  },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -144,9 +254,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
     alignSelf: 'flex-start',
+    flexShrink: 1,
   },
   badgeText: {
-    fontSize: 11,
+    flexShrink: 1,
+    fontSize: 12,
     fontWeight: '700',
   },
   card: {
@@ -162,21 +274,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
+    minHeight: 46,
     borderRadius: 10,
     borderWidth: 1,
   },
   buttonCompact: {
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 8,
+    minHeight: 40,
     borderRadius: 8,
   },
   buttonText: {
-    fontSize: 13,
+    flexShrink: 1,
+    textAlign: 'center',
+    fontSize: 14,
     fontWeight: '700',
   },
   buttonTextCompact: {
-    fontSize: 12,
+    fontSize: 13,
   },
   emptyContainer: {
     alignItems: 'center',
