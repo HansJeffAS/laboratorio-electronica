@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import {
   ActionButton,
   EmptyState,
   SectionCard,
+  SheetModal,
   StatusBadge,
 } from '../components/CommonUI';
 import { COLORS } from '../theme/colors';
@@ -34,14 +34,18 @@ export const FreeAccessScreen: React.FC = () => {
 
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>('Lunes');
   const [bookingSlot, setBookingSlot] = useState<FreeAccessSlot | null>(null);
-  const [selectedWsId, setSelectedWsId] = useState<string | undefined>(undefined);
+  const [selectedWsId, setSelectedWsId] = useState<string | undefined>(
+    undefined
+  );
   const [bookingError, setBookingError] = useState<string | null>(null);
 
   const [capacityModalVisible, setCapacityModalVisible] = useState(false);
+  const [capacityError, setCapacityError] = useState<string | null>(null);
   const [capacityInput, setCapacityInput] = useState(String(state.maxCapacity));
 
   const isAdmin = currentUser.role === 'admin';
-  const canReserve = currentUser.role === 'alumno' || currentUser.role === 'admin';
+  const canReserve =
+    currentUser.role === 'alumno' || currentUser.role === 'admin';
 
   const freeSlots = useMemo(
     () =>
@@ -99,9 +103,7 @@ export const FreeAccessScreen: React.FC = () => {
     const parsed = parseInt(capacityInput, 10);
     const res = updateMaxCapacity(parsed);
     if (!res.ok) {
-      if (Platform.OS !== 'web') {
-        Alert.alert('Aforo inválido', res.message ?? 'Valor incorrecto');
-      }
+      setCapacityError(res.message ?? 'Valor incorrecto.');
       return;
     }
     setCapacityModalVisible(false);
@@ -123,7 +125,10 @@ export const FreeAccessScreen: React.FC = () => {
     const userReservation = item.reservations.find(
       (r) => r.studentId === currentUser.id
     );
-    const ratio = Math.min(1, item.occupiedCount / Math.max(1, item.maxCapacity));
+    const ratio = Math.min(
+      1,
+      item.occupiedCount / Math.max(1, item.maxCapacity)
+    );
 
     return (
       <SectionCard style={styles.slotCard}>
@@ -164,8 +169,8 @@ export const FreeAccessScreen: React.FC = () => {
                   backgroundColor: item.isFull
                     ? COLORS.danger
                     : ratio >= 0.75
-                    ? COLORS.warning
-                    : COLORS.success,
+                      ? COLORS.warning
+                      : COLORS.success,
                 },
               ]}
             />
@@ -176,9 +181,10 @@ export const FreeAccessScreen: React.FC = () => {
         {item.reservations.length > 0 ? (
           <View style={styles.resList}>
             {item.reservations.map((r) => {
-              const ws = state.workstations.find((w) => w.id === r.workstationId);
-              const canCancelThis =
-                r.studentId === currentUser.id || isAdmin;
+              const ws = state.workstations.find(
+                (w) => w.id === r.workstationId
+              );
+              const canCancelThis = r.studentId === currentUser.id || isAdmin;
               return (
                 <View key={r.id} style={styles.resRow}>
                   <View style={styles.resInfo}>
@@ -192,6 +198,7 @@ export const FreeAccessScreen: React.FC = () => {
                   </View>
                   {canCancelThis ? (
                     <TouchableOpacity
+                      hitSlop={12}
                       onPress={() =>
                         handleCancel(r.id, `${item.day} ${item.label}`)
                       }
@@ -243,7 +250,8 @@ export const FreeAccessScreen: React.FC = () => {
             Franjas sin clase · Aforo máx. {state.maxCapacity} plazas
           </Text>
           <Text style={styles.headerSub}>
-            {TIME_SLOTS.length - freeSlots.length} franja(s) ocupada(s) por docencia el {selectedDay}
+            {TIME_SLOTS.length - freeSlots.length} franja(s) ocupada(s) por
+            docencia el {selectedDay}
           </Text>
         </View>
         {isAdmin ? (
@@ -254,6 +262,7 @@ export const FreeAccessScreen: React.FC = () => {
             compact
             onPress={() => {
               setCapacityInput(String(state.maxCapacity));
+              setCapacityError(null);
               setCapacityModalVisible(true);
             }}
           />
@@ -282,19 +291,11 @@ export const FreeAccessScreen: React.FC = () => {
               style={[styles.dayChip, active && styles.dayChipActive]}
             >
               <Text
-                style={[
-                  styles.dayChipText,
-                  active && styles.dayChipTextActive,
-                ]}
+                style={[styles.dayChipText, active && styles.dayChipTextActive]}
               >
                 {d}
               </Text>
-              <Text
-                style={[
-                  styles.dayCount,
-                  active && styles.dayCountActive,
-                ]}
-              >
+              <Text style={[styles.dayCount, active && styles.dayCountActive]}>
                 {count} franjas
               </Text>
             </TouchableOpacity>
@@ -324,6 +325,7 @@ export const FreeAccessScreen: React.FC = () => {
                       {ws ? ` · ${ws.code}` : ' · Plaza general'}
                     </Text>
                     <TouchableOpacity
+                      hitSlop={12}
                       onPress={() =>
                         handleCancel(
                           res.id,
@@ -349,141 +351,117 @@ export const FreeAccessScreen: React.FC = () => {
       />
 
       {/* Modal Reservar Plaza / Puesto */}
-      <Modal
+      <SheetModal
         visible={!!bookingSlot}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setBookingSlot(null)}
+        onClose={() => setBookingSlot(null)}
+        title={'Reservar acceso libre'}
+        error={bookingError}
+        footer={
+          <>
+            {' '}
+            <ActionButton
+              title="Cancelar"
+              variant="secondary"
+              onPress={() => setBookingSlot(null)}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              title="Confirmar reserva"
+              onPress={confirmBooking}
+              style={{ flex: 1 }}
+            />
+          </>
+        }
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Reservar acceso libre</Text>
-              <TouchableOpacity onPress={() => setBookingSlot(null)}>
-                <Ionicons name="close" size={24} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            {bookingSlot ? (
-              <ScrollView>
-                <Text style={styles.bookingMeta}>
-                  {bookingSlot.day} · {bookingSlot.label}
-                </Text>
-                <Text style={styles.bookingSub}>
-                  Titular: {currentUser.name}
-                </Text>
-
-                <Text style={styles.fieldLabel}>
-                  Seleccionar puesto específico (opcional)
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setSelectedWsId(undefined)}
-                  style={[
-                    styles.wsOption,
-                    !selectedWsId && styles.wsOptionActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.wsOptionTitle,
-                      !selectedWsId && styles.wsOptionTitleActive,
-                    ]}
+        {bookingSlot ? (
+          <>
+            {' '}
+            <Text style={styles.bookingMeta}>
+              {bookingSlot.day} · {bookingSlot.label}
+            </Text>
+            <Text style={styles.bookingSub}>Titular: {currentUser.name}</Text>
+            <Text style={styles.fieldLabel}>
+              Seleccionar puesto específico (opcional)
+            </Text>
+            <TouchableOpacity
+              onPress={() => setSelectedWsId(undefined)}
+              style={[styles.wsOption, !selectedWsId && styles.wsOptionActive]}
+            >
+              <Text
+                style={[
+                  styles.wsOptionTitle,
+                  !selectedWsId && styles.wsOptionTitleActive,
+                ]}
+              >
+                Plaza general (sin puesto asignado)
+              </Text>
+            </TouchableOpacity>
+            <View style={styles.wsGrid}>
+              {availableWorkstationsForSlot.map((ws) => {
+                const active = selectedWsId === ws.id;
+                return (
+                  <TouchableOpacity
+                    key={ws.id}
+                    onPress={() => setSelectedWsId(ws.id)}
+                    style={[styles.wsPill, active && styles.wsPillActive]}
                   >
-                    Plaza general (sin puesto asignado)
-                  </Text>
-                </TouchableOpacity>
-
-                <View style={styles.wsGrid}>
-                  {availableWorkstationsForSlot.map((ws) => {
-                    const active = selectedWsId === ws.id;
-                    return (
-                      <TouchableOpacity
-                        key={ws.id}
-                        onPress={() => setSelectedWsId(ws.id)}
-                        style={[
-                          styles.wsPill,
-                          active && styles.wsPillActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.wsPillCode,
-                            active && styles.wsPillTextActive,
-                          ]}
-                        >
-                          {ws.code}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.wsPillBench,
-                            active && styles.wsPillTextActive,
-                          ]}
-                        >
-                          {ws.bench}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                {bookingError ? (
-                  <Text style={styles.errorText}>{bookingError}</Text>
-                ) : null}
-
-                <View style={styles.modalFooter}>
-                  <ActionButton
-                    title="Cancelar"
-                    variant="secondary"
-                    onPress={() => setBookingSlot(null)}
-                    style={{ flex: 1 }}
-                  />
-                  <ActionButton
-                    title="Confirmar reserva"
-                    onPress={confirmBooking}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              </ScrollView>
-            ) : null}
-          </View>
-        </View>
-      </Modal>
+                    <Text
+                      style={[
+                        styles.wsPillCode,
+                        active && styles.wsPillTextActive,
+                      ]}
+                    >
+                      {ws.code}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.wsPillBench,
+                        active && styles.wsPillTextActive,
+                      ]}
+                    >
+                      {ws.bench}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+      </SheetModal>
 
       {/* Modal Configurar Aforo Máximo (Admin) */}
-      <Modal
+      <SheetModal
         visible={capacityModalVisible}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setCapacityModalVisible(false)}
-      >
-        <View style={styles.centerOverlay}>
-          <View style={styles.smallModal}>
-            <Text style={styles.modalTitle}>Configurar aforo máximo</Text>
-            <Text style={styles.fieldLabel}>
-              Número máximo de alumnos en acceso libre (1 - 50):
-            </Text>
-            <TextInput
-              style={styles.input}
-              value={capacityInput}
-              onChangeText={setCapacityInput}
-              keyboardType="number-pad"
+        onClose={() => setCapacityModalVisible(false)}
+        title={'Configurar aforo máximo'}
+        error={capacityError}
+        footer={
+          <>
+            {' '}
+            <ActionButton
+              title="Cancelar"
+              variant="secondary"
+              onPress={() => setCapacityModalVisible(false)}
+              style={{ flex: 1 }}
             />
-            <View style={styles.modalFooter}>
-              <ActionButton
-                title="Cancelar"
-                variant="secondary"
-                onPress={() => setCapacityModalVisible(false)}
-                style={{ flex: 1 }}
-              />
-              <ActionButton
-                title="Guardar"
-                onPress={handleSaveCapacity}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
+            <ActionButton
+              title="Guardar"
+              onPress={handleSaveCapacity}
+              style={{ flex: 1 }}
+            />
+          </>
+        }
+      >
+        <Text style={styles.fieldLabel}>
+          Número máximo de alumnos en acceso libre (1 - 50):
+        </Text>
+        <TextInput
+          style={styles.input}
+          value={capacityInput}
+          onChangeText={setCapacityInput}
+          keyboardType="number-pad"
+        />
+      </SheetModal>
     </View>
   );
 };
@@ -511,12 +489,13 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   headerSub: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
   daysBar: {
-    maxHeight: 54,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   daysBarContent: {
     paddingHorizontal: 16,
@@ -548,7 +527,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   dayCount: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
   dayCountActive: {
@@ -571,12 +550,15 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
   },
   myResRow: {
+    minHeight: 36,
+    gap: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   myResText: {
-    fontSize: 12,
+    flex: 1,
+    fontSize: 13,
     color: COLORS.primaryDark,
     fontWeight: '600',
   },
@@ -584,6 +566,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   slotTop: {
+    gap: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -602,7 +585,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   capacityLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.textSecondary,
   },
@@ -625,6 +608,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   resRow: {
+    minHeight: 36,
+    gap: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -633,50 +618,28 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   resName: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.text,
   },
   resWs: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
   cancelLink: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.danger,
   },
   slotActions: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'flex-start',
   },
   profNote: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textMuted,
     fontStyle: 'italic',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 32, 56, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 18,
-    maxHeight: '85%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.text,
   },
   bookingMeta: {
     fontSize: 15,
@@ -689,7 +652,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
     marginTop: 12,
@@ -740,42 +703,19 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   wsPillBench: {
-    fontSize: 10,
+    fontSize: 11,
     color: COLORS.textSecondary,
   },
   wsPillTextActive: {
     color: '#FFFFFF',
-  },
-  errorText: {
-    color: COLORS.danger,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 10,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  centerOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 32, 56, 0.5)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  smallModal: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 18,
   },
   input: {
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
+    paddingVertical: 11,
+    fontSize: 16,
     color: COLORS.text,
     backgroundColor: COLORS.surfaceAlt,
   },

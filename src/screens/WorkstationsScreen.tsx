@@ -1,9 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,6 +14,7 @@ import {
   ActionButton,
   EmptyState,
   SectionCard,
+  SheetModal,
   StatusBadge,
 } from '../components/CommonUI';
 import { COLORS } from '../theme/colors';
@@ -33,7 +31,12 @@ type DisplayMode = 'mapa' | 'lista';
 
 const STATUS_CFG: Record<
   WorkstationStatus,
-  { label: string; color: string; bg: string; icon: keyof typeof Ionicons.glyphMap }
+  {
+    label: string;
+    color: string;
+    bg: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }
 > = {
   libre: {
     label: 'Libre',
@@ -141,6 +144,11 @@ export const WorkstationsScreen: React.FC = () => {
     setIncError(null);
   };
 
+  const closeWsModal = () => {
+    setSelectedWsId(null);
+    setIncidentWs(null);
+  };
+
   const handleSubmitIncident = () => {
     if (!incidentWs) return;
     const res = reportIncident({
@@ -158,9 +166,7 @@ export const WorkstationsScreen: React.FC = () => {
 
   const openTicketModal = (inc: IncidentReport) => {
     setEditingTicket(inc);
-    setTicketStatus(
-      inc.status === 'Notificada' ? 'Parte abierto' : inc.status
-    );
+    setTicketStatus(inc.status === 'Notificada' ? 'Parte abierto' : inc.status);
     setTicketNotes(inc.technicianNotes ?? '');
   };
 
@@ -286,7 +292,11 @@ export const WorkstationsScreen: React.FC = () => {
                 <Ionicons
                   name="grid-outline"
                   size={14}
-                  color={displayMode === 'mapa' ? COLORS.primary : COLORS.textSecondary}
+                  color={
+                    displayMode === 'mapa'
+                      ? COLORS.primary
+                      : COLORS.textSecondary
+                  }
                 />
                 <Text
                   style={[
@@ -307,7 +317,11 @@ export const WorkstationsScreen: React.FC = () => {
                 <Ionicons
                   name="list-outline"
                   size={14}
-                  color={displayMode === 'lista' ? COLORS.primary : COLORS.textSecondary}
+                  color={
+                    displayMode === 'lista'
+                      ? COLORS.primary
+                      : COLORS.textSecondary
+                  }
                 />
                 <Text
                   style={[
@@ -327,34 +341,31 @@ export const WorkstationsScreen: React.FC = () => {
             style={styles.filterBar}
             contentContainerStyle={styles.filterContent}
           >
-            {(['todos', 'libre', 'ocupado', 'reservado', 'averiado'] as const).map(
-              (st) => {
-                const count =
-                  st === 'todos'
-                    ? state.workstations.length
-                    : state.workstations.filter((w) => w.status === st).length;
-                const active = statusFilter === st;
-                return (
-                  <TouchableOpacity
-                    key={st}
-                    onPress={() => setStatusFilter(st)}
+            {(
+              ['todos', 'libre', 'ocupado', 'reservado', 'averiado'] as const
+            ).map((st) => {
+              const count =
+                st === 'todos'
+                  ? state.workstations.length
+                  : state.workstations.filter((w) => w.status === st).length;
+              const active = statusFilter === st;
+              return (
+                <TouchableOpacity
+                  key={st}
+                  onPress={() => setStatusFilter(st)}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
+                >
+                  <Text
                     style={[
-                      styles.filterChip,
-                      active && styles.filterChipActive,
+                      styles.filterChipText,
+                      active && styles.filterChipTextActive,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        active && styles.filterChipTextActive,
-                      ]}
-                    >
-                      {st === 'todos' ? 'Todos' : STATUS_CFG[st].label} ({count})
-                    </Text>
-                  </TouchableOpacity>
-                );
-              }
-            )}
+                    {st === 'todos' ? 'Todos' : STATUS_CFG[st].label} ({count})
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
 
           {displayMode === 'mapa' ? (
@@ -407,7 +418,10 @@ export const WorkstationsScreen: React.FC = () => {
                               {ws.equipment}
                             </Text>
                             <Text
-                              style={[styles.wsStatusText, { color: cfg.color }]}
+                              style={[
+                                styles.wsStatusText,
+                                { color: cfg.color },
+                              ]}
                               numberOfLines={1}
                             >
                               {ws.assignedToLabel || cfg.label}
@@ -475,7 +489,7 @@ export const WorkstationsScreen: React.FC = () => {
                     incidentFilter === f && styles.filterChipTextActive,
                   ]}
                 >
-                  {f === 'abiertas' ? 'Pendientes / En reparación' : 'Historial completo'}
+                  {f === 'abiertas' ? 'Pendientes' : 'Historial'}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -497,285 +511,258 @@ export const WorkstationsScreen: React.FC = () => {
         </>
       )}
 
-      {/* Modal Detalle y Asignación de Puesto */}
-      <Modal
-        visible={!!selectedWs}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setSelectedWsId(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                Puesto {selectedWs?.code} · {selectedWs?.bench}
-              </Text>
-              <TouchableOpacity onPress={() => setSelectedWsId(null)}>
-                <Ionicons name="close" size={24} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            {selectedWs ? (
-              <ScrollView>
-                <StatusBadge
-                  label={STATUS_CFG[selectedWs.status].label}
-                  color={STATUS_CFG[selectedWs.status].color}
-                  bgColor={STATUS_CFG[selectedWs.status].bg}
-                  icon={STATUS_CFG[selectedWs.status].icon}
-                />
-                <Text style={styles.wsDetailEquip}>{selectedWs.equipment}</Text>
-                {selectedWs.assignedToLabel ? (
-                  <Text style={styles.wsDetailAssigned}>
-                    Asignación actual: {selectedWs.assignedToLabel}
-                  </Text>
-                ) : null}
-
-                {canAssign ? (
-                  <>
-                    <Text style={styles.fieldLabel}>Cambiar estado manual:</Text>
-                    <View style={styles.chipsWrap}>
-                      {(['libre', 'ocupado', 'reservado', 'averiado'] as WorkstationStatus[]).map(
-                        (st) => (
-                          <TouchableOpacity
-                            key={st}
-                            onPress={() => updateWorkstationStatus(selectedWs.id, st)}
-                            style={[
-                              styles.filterChip,
-                              selectedWs.status === st && styles.filterChipActive,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.filterChipText,
-                                selectedWs.status === st &&
-                                  styles.filterChipTextActive,
-                              ]}
-                            >
-                              {STATUS_CFG[st].label}
-                            </Text>
-                          </TouchableOpacity>
-                        )
-                      )}
-                    </View>
-
-                    <Text style={styles.fieldLabel}>
-                      Asignar a un turno docente:
-                    </Text>
-                    <View style={styles.assignList}>
-                      {state.shifts.map((shift) => (
-                        <TouchableOpacity
-                          key={shift.id}
-                          onPress={() =>
-                            assignWorkstationToShift(selectedWs.id, shift.id)
-                          }
-                          style={[
-                            styles.assignItem,
-                            selectedWs.assignedShiftId === shift.id &&
-                              styles.assignItemActive,
-                          ]}
-                        >
-                          <Text style={styles.assignItemText}>
-                            {shift.day} {shift.startTime} · {shift.subject} (
-                            {shift.group})
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-
-                    {state.reservations.length > 0 ? (
-                      <>
-                        <Text style={styles.fieldLabel}>
-                          Asignar a una reserva de acceso libre:
-                        </Text>
-                        <View style={styles.assignList}>
-                          {state.reservations.map((res) => (
-                            <TouchableOpacity
-                              key={res.id}
-                              onPress={() =>
-                                assignWorkstationToReservation(
-                                  selectedWs.id,
-                                  res.id
-                                )
-                              }
-                              style={[
-                                styles.assignItem,
-                                selectedWs.assignedReservationId === res.id &&
-                                  styles.assignItemActive,
-                              ]}
-                            >
-                              <Text style={styles.assignItemText}>
-                                {res.day} {res.startTime}-{res.endTime} ·{' '}
-                                {res.studentName}
-                              </Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
-                      </>
-                    ) : null}
-                  </>
-                ) : null}
-
-                <View style={styles.modalFooter}>
-                  <ActionButton
-                    title="Notificar incidencia en este puesto"
-                    variant="danger"
-                    icon="warning-outline"
-                    onPress={() => openReportModal(selectedWs)}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              </ScrollView>
-            ) : null}
-          </View>
-        </View>
-      </Modal>
-
-      {/* Modal Notificar Incidencia */}
-      <Modal
-        visible={!!incidentWs}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setIncidentWs(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalOverlay}
-        >
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                Notificar incidencia · {incidentWs?.code}
-              </Text>
-              <TouchableOpacity onPress={() => setIncidentWs(null)}>
-                <Ionicons name="close" size={24} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView>
-              <Text style={styles.fieldLabel}>Título breve</Text>
-              <TextInput
-                style={styles.input}
-                value={incTitle}
-                onChangeText={setIncTitle}
-                placeholder="Ej. Fuente DC no entrega voltaje"
+      {/* Workstation detail and incident report share one modal: iOS cannot open
+          a modal while another one is closing */}
+      <SheetModal
+        visible={!!selectedWs || !!incidentWs}
+        onClose={closeWsModal}
+        title={
+          incidentWs
+            ? `Notificar incidencia · ${incidentWs.code}`
+            : `Puesto ${selectedWs?.code ?? ''} · ${selectedWs?.bench ?? ''}`
+        }
+        error={incidentWs ? incError : null}
+        footer={
+          incidentWs ? (
+            <>
+              {' '}
+              <ActionButton
+                title="Cancelar"
+                variant="secondary"
+                onPress={() => setIncidentWs(null)}
+                style={{ flex: 1 }}
               />
-
-              <Text style={styles.fieldLabel}>Descripción del problema</Text>
-              <TextInput
-                style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
-                value={incDesc}
-                onChangeText={setIncDesc}
-                multiline
-                placeholder="Describe el equipo afectado y los síntomas observados..."
+              <ActionButton
+                title="Enviar notificación"
+                variant="danger"
+                onPress={handleSubmitIncident}
+                style={{ flex: 1 }}
               />
-
-              <Text style={styles.fieldLabel}>Prioridad</Text>
-              <View style={styles.chipsWrap}>
-                {(['Baja', 'Media', 'Alta'] as IncidentPriority[]).map((p) => (
-                  <TouchableOpacity
-                    key={p}
-                    onPress={() => setIncPriority(p)}
-                    style={[
-                      styles.filterChip,
-                      incPriority === p && styles.filterChipActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        incPriority === p && styles.filterChipTextActive,
-                      ]}
-                    >
-                      {p}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {incError ? <Text style={styles.errorText}>{incError}</Text> : null}
-
-              <View style={styles.modalFooter}>
-                <ActionButton
-                  title="Cancelar"
-                  variant="secondary"
-                  onPress={() => setIncidentWs(null)}
-                  style={{ flex: 1 }}
-                />
-                <ActionButton
-                  title="Enviar notificación"
-                  variant="danger"
-                  onPress={handleSubmitIncident}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* Modal Abrir / Gestionar Parte de Incidente (Admin) */}
-      <Modal
-        visible={!!editingTicket}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setEditingTicket(null)}
+            </>
+          ) : selectedWs ? (
+            <>
+              {' '}
+              <ActionButton
+                title="Notificar incidencia en este puesto"
+                variant="danger"
+                icon="warning-outline"
+                onPress={() => openReportModal(selectedWs)}
+                style={{ flex: 1 }}
+              />
+            </>
+          ) : null
+        }
       >
-        <View style={styles.centerOverlay}>
-          <View style={styles.smallModal}>
-            <Text style={styles.modalTitle}>
-              Parte {editingTicket?.ticketCode} · {editingTicket?.workstationCode}
-            </Text>
-            <Text style={styles.wsDetailAssigned}>{editingTicket?.title}</Text>
-
-            <Text style={styles.fieldLabel}>Estado del parte</Text>
+        {incidentWs ? (
+          <>
+            {' '}
+            <Text style={styles.fieldLabel}>Título breve</Text>
+            <TextInput
+              style={styles.input}
+              value={incTitle}
+              onChangeText={setIncTitle}
+              placeholder="Ej. Fuente DC no entrega voltaje"
+              placeholderTextColor={COLORS.textMuted}
+            />
+            <Text style={styles.fieldLabel}>Descripción del problema</Text>
+            <TextInput
+              style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
+              value={incDesc}
+              onChangeText={setIncDesc}
+              multiline
+              placeholder="Describe el equipo afectado y los síntomas observados..."
+              placeholderTextColor={COLORS.textMuted}
+            />
+            <Text style={styles.fieldLabel}>Prioridad</Text>
             <View style={styles.chipsWrap}>
-              {(
-                ['Parte abierto', 'En reparación', 'Resuelta'] as IncidentStatus[]
-              ).map((st) => (
+              {(['Baja', 'Media', 'Alta'] as IncidentPriority[]).map((p) => (
                 <TouchableOpacity
-                  key={st}
-                  onPress={() => setTicketStatus(st)}
+                  key={p}
+                  onPress={() => setIncPriority(p)}
                   style={[
                     styles.filterChip,
-                    ticketStatus === st && styles.filterChipActive,
+                    incPriority === p && styles.filterChipActive,
                   ]}
                 >
                   <Text
                     style={[
                       styles.filterChipText,
-                      ticketStatus === st && styles.filterChipTextActive,
+                      incPriority === p && styles.filterChipTextActive,
                     ]}
                   >
-                    {st}
+                    {p}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
-
-            <Text style={styles.fieldLabel}>Notas técnicas / diagnóstico</Text>
-            <TextInput
-              style={[styles.input, { height: 76, textAlignVertical: 'top' }]}
-              value={ticketNotes}
-              onChangeText={setTicketNotes}
-              multiline
-              placeholder="Pieza sustituida, calibración realizada..."
+          </>
+        ) : selectedWs ? (
+          <>
+            {' '}
+            <StatusBadge
+              label={STATUS_CFG[selectedWs.status].label}
+              color={STATUS_CFG[selectedWs.status].color}
+              bgColor={STATUS_CFG[selectedWs.status].bg}
+              icon={STATUS_CFG[selectedWs.status].icon}
             />
+            <Text style={styles.wsDetailEquip}>{selectedWs.equipment}</Text>
+            {selectedWs.assignedToLabel ? (
+              <Text style={styles.wsDetailAssigned}>
+                Asignación actual: {selectedWs.assignedToLabel}
+              </Text>
+            ) : null}
+            {canAssign ? (
+              <>
+                <Text style={styles.fieldLabel}>Cambiar estado manual:</Text>
+                <View style={styles.chipsWrap}>
+                  {(
+                    [
+                      'libre',
+                      'ocupado',
+                      'reservado',
+                      'averiado',
+                    ] as WorkstationStatus[]
+                  ).map((st) => (
+                    <TouchableOpacity
+                      key={st}
+                      onPress={() => updateWorkstationStatus(selectedWs.id, st)}
+                      style={[
+                        styles.filterChip,
+                        selectedWs.status === st && styles.filterChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          selectedWs.status === st &&
+                            styles.filterChipTextActive,
+                        ]}
+                      >
+                        {STATUS_CFG[st].label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
 
-            <View style={styles.modalFooter}>
-              <ActionButton
-                title="Cancelar"
-                variant="secondary"
-                onPress={() => setEditingTicket(null)}
-                style={{ flex: 1 }}
-              />
-              <ActionButton
-                title="Guardar parte"
-                onPress={handleSaveTicket}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </View>
+                <Text style={styles.fieldLabel}>
+                  Asignar a un turno docente:
+                </Text>
+                <View style={styles.assignList}>
+                  {state.shifts.map((shift) => (
+                    <TouchableOpacity
+                      key={shift.id}
+                      onPress={() =>
+                        assignWorkstationToShift(selectedWs.id, shift.id)
+                      }
+                      style={[
+                        styles.assignItem,
+                        selectedWs.assignedShiftId === shift.id &&
+                          styles.assignItemActive,
+                      ]}
+                    >
+                      <Text style={styles.assignItemText}>
+                        {shift.day} {shift.startTime} · {shift.subject} (
+                        {shift.group})
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {state.reservations.length > 0 ? (
+                  <>
+                    <Text style={styles.fieldLabel}>
+                      Asignar a una reserva de acceso libre:
+                    </Text>
+                    <View style={styles.assignList}>
+                      {state.reservations.map((res) => (
+                        <TouchableOpacity
+                          key={res.id}
+                          onPress={() =>
+                            assignWorkstationToReservation(
+                              selectedWs.id,
+                              res.id
+                            )
+                          }
+                          style={[
+                            styles.assignItem,
+                            selectedWs.assignedReservationId === res.id &&
+                              styles.assignItemActive,
+                          ]}
+                        >
+                          <Text style={styles.assignItemText}>
+                            {res.day} {res.startTime}-{res.endTime} ·{' '}
+                            {res.studentName}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+          </>
+        ) : null}
+      </SheetModal>
+
+      {/* Modal Abrir / Gestionar Parte de Incidente (Admin) */}
+      <SheetModal
+        visible={!!editingTicket}
+        onClose={() => setEditingTicket(null)}
+        title={`Parte ${editingTicket?.ticketCode ?? ''} · ${editingTicket?.workstationCode ?? ''}`}
+        footer={
+          <>
+            {' '}
+            <ActionButton
+              title="Cancelar"
+              variant="secondary"
+              onPress={() => setEditingTicket(null)}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              title="Guardar parte"
+              onPress={handleSaveTicket}
+              style={{ flex: 1 }}
+            />
+          </>
+        }
+      >
+        <Text style={styles.wsDetailAssigned}>{editingTicket?.title}</Text>
+
+        <Text style={styles.fieldLabel}>Estado del parte</Text>
+        <View style={styles.chipsWrap}>
+          {(
+            ['Parte abierto', 'En reparación', 'Resuelta'] as IncidentStatus[]
+          ).map((st) => (
+            <TouchableOpacity
+              key={st}
+              onPress={() => setTicketStatus(st)}
+              style={[
+                styles.filterChip,
+                ticketStatus === st && styles.filterChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  ticketStatus === st && styles.filterChipTextActive,
+                ]}
+              >
+                {st}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
-      </Modal>
+
+        <Text style={styles.fieldLabel}>Notas técnicas / diagnóstico</Text>
+        <TextInput
+          style={[styles.input, { height: 76, textAlignVertical: 'top' }]}
+          value={ticketNotes}
+          onChangeText={setTicketNotes}
+          multiline
+          placeholder="Pieza sustituida, calibración realizada..."
+          placeholderTextColor={COLORS.textMuted}
+        />
+      </SheetModal>
     </View>
   );
 };
@@ -795,7 +782,7 @@ const styles = StyleSheet.create({
   },
   subNavBtn: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 10,
     alignItems: 'center',
     borderRadius: 8,
   },
@@ -803,7 +790,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   subNavText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
@@ -824,8 +811,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 8,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -836,7 +823,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   modeText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
@@ -844,7 +831,8 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
   filterBar: {
-    maxHeight: 46,
+    flexGrow: 0,
+    flexShrink: 0,
     marginTop: 6,
   },
   filterContent: {
@@ -853,8 +841,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   filterChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -865,7 +853,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   filterChipText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.text,
   },
@@ -896,7 +884,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   wsTile: {
-    width: '48.5%',
+    width: '47%',
+    flexGrow: 1,
     borderRadius: 12,
     borderWidth: 1.5,
     padding: 10,
@@ -912,13 +901,13 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   wsEquip: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.text,
     fontWeight: '600',
     lineHeight: 15,
   },
   wsStatusText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     marginTop: 2,
   },
@@ -937,6 +926,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardTitle: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '800',
     color: COLORS.text,
@@ -947,17 +937,19 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   metaText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   incFilterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 12,
     gap: 8,
     marginBottom: 4,
   },
   ticketCode: {
-    fontSize: 12,
+    flexShrink: 1,
+    fontSize: 13,
     fontWeight: '800',
     color: COLORS.primary,
   },
@@ -969,41 +961,18 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   techNotesLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
   techNotesText: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.text,
     marginTop: 2,
   },
   actionsRow: {
     flexDirection: 'row',
     gap: 8,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 32, 56, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 18,
-    maxHeight: '88%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.text,
   },
   wsDetailEquip: {
     fontSize: 14,
@@ -1018,7 +987,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
     marginTop: 12,
@@ -1033,7 +1002,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   assignItem: {
-    padding: 9,
+    padding: 12,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -1044,7 +1013,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
   },
   assignItemText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.text,
   },
@@ -1053,32 +1022,9 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
+    paddingVertical: 11,
+    fontSize: 16,
     color: COLORS.text,
     backgroundColor: COLORS.surfaceAlt,
-  },
-  errorText: {
-    color: COLORS.danger,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 10,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  centerOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 32, 56, 0.5)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  smallModal: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 18,
   },
 });
