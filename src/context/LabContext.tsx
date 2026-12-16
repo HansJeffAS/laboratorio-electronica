@@ -30,7 +30,8 @@ import {
   timeToMinutes,
 } from '../utils/labHelpers';
 
-const STORAGE_KEY = '@lab_electronica_state_v1';
+// v2: ignores the sample data stored by previous versions
+const STORAGE_KEY = '@lab_electronica_state_v2';
 
 interface ActionResult {
   ok: boolean;
@@ -43,7 +44,7 @@ interface LabContextValue {
   currentUser: UserProfile;
   users: UserProfile[];
   setCurrentUserId: (userId: string) => void;
-  resetDemoData: () => Promise<void>;
+  clearAllData: () => Promise<void>;
 
   // 1. Turnos de profesores y asignaturas
   saveShift: (
@@ -168,7 +169,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({
     setState((prev) => ({ ...prev, currentUserId: userId }));
   }, []);
 
-  const resetDemoData = useCallback(async () => {
+  const clearAllData = useCallback(async () => {
     setState(INITIAL_LAB_STATE);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_LAB_STATE));
   }, []);
@@ -580,7 +581,11 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({
       itemId: string;
       requiredQuantity: number;
     }): ActionResult => {
-      if (!params.subject.trim() || params.requiredQuantity < 1) {
+      if (
+        !params.subject.trim() ||
+        !params.itemId ||
+        params.requiredQuantity < 1
+      ) {
         return {
           ok: false,
           message: 'Selecciona asignatura, material y cantidad mayor que 0.',
@@ -851,7 +856,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({
       currentUser,
       users: DEMO_USERS,
       setCurrentUserId,
-      resetDemoData,
+      clearAllData,
       saveShift,
       deleteShift,
       updateMaxCapacity,
@@ -875,7 +880,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoading,
       currentUser,
       setCurrentUserId,
-      resetDemoData,
+      clearAllData,
       saveShift,
       deleteShift,
       updateMaxCapacity,

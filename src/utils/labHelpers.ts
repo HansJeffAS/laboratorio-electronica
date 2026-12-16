@@ -4,6 +4,7 @@ import {
   FreeAccessReservation,
   InventoryItem,
   MaterialStatus,
+  SubjectMaterialRequirement,
   TIME_SLOTS,
 } from '../types/lab';
 
@@ -56,6 +57,15 @@ export function findOverlappingShift(
       s.day === day &&
       rangesOverlap(s.startTime, s.endTime, startTime, endTime)
   );
+}
+
+// Subjects are not predefined: they come from the shifts and requirements created by users
+export function getSubjects(
+  shifts: ClassShift[],
+  requirements: SubjectMaterialRequirement[]
+): string[] {
+  const names = [...shifts, ...requirements].map((entry) => entry.subject);
+  return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b, 'es'));
 }
 
 export interface FreeAccessSlot {

@@ -2,8 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -18,9 +16,9 @@ import {
   ActionButton,
   EmptyState,
   SectionCard,
+  SheetModal,
   StatusBadge,
 } from '../components/CommonUI';
-import { SUBJECT_CATALOG } from '../data/seedData';
 import { COLORS } from '../theme/colors';
 import {
   INVENTORY_CATEGORIES,
@@ -28,7 +26,11 @@ import {
   InventoryItem,
   LoanRecord,
 } from '../types/lab';
-import { getMaterialStatus, isLowStock } from '../utils/labHelpers';
+import {
+  getMaterialStatus,
+  getSubjects,
+  isLowStock,
+} from '../utils/labHelpers';
 
 type InventoryTab = 'materiales' | 'prestamos' | 'asignaturas';
 type StatusFilter = 'Todos' | 'Stock bajo' | 'Defectuosos';
@@ -60,17 +62,19 @@ export const InventoryScreen: React.FC = () => {
   const [itemName, setItemName] = useState('');
   const [itemCategory, setItemCategory] =
     useState<InventoryCategory>('Instrumentación');
-  const [itemQty, setItemQty] = useState('10');
-  const [itemAvail, setItemAvail] = useState('10');
-  const [itemMin, setItemMin] = useState('3');
+  const [itemQty, setItemQty] = useState('');
+  const [itemAvail, setItemAvail] = useState('');
+  const [itemMin, setItemMin] = useState('');
   const [itemLocation, setItemLocation] = useState('');
   const [itemError, setItemError] = useState<string | null>(null);
 
   // Modal Préstamo
-  const [loanModalItem, setLoanModalItem] = useState<InventoryItem | null>(null);
+  const [loanModalItem, setLoanModalItem] = useState<InventoryItem | null>(
+    null
+  );
   const [borrowerName, setBorrowerName] = useState('');
   const [loanQty, setLoanQty] = useState('1');
-  const [loanSubject, setLoanSubject] = useState(SUBJECT_CATALOG[0]);
+  const [loanSubject, setLoanSubject] = useState('');
   const [loanError, setLoanError] = useState<string | null>(null);
 
   // Modal Defectuosos
@@ -80,10 +84,18 @@ export const InventoryScreen: React.FC = () => {
   const [defError, setDefError] = useState<string | null>(null);
 
   // Tab Asignaturas
-  const [selectedSubject, setSelectedSubject] = useState(SUBJECT_CATALOG[0]);
+  const [pickedSubject, setPickedSubject] = useState('');
+  const subjects = useMemo(
+    () => getSubjects(state.shifts, state.subjectRequirements),
+    [state.shifts, state.subjectRequirements]
+  );
+  // Fall back to the first subject when the picked one no longer exists
+  const selectedSubject = subjects.includes(pickedSubject)
+    ? pickedSubject
+    : (subjects[0] ?? '');
   const [reqModalVisible, setReqModalVisible] = useState(false);
-  const [reqItemId, setReqItemId] = useState(state.inventory[0]?.id ?? '');
-  const [reqQty, setReqQty] = useState('4');
+  const [reqItemId, setReqItemId] = useState('');
+  const [reqQty, setReqQty] = useState('');
   const [reqError, setReqError] = useState<string | null>(null);
 
   const lowStockItems = useMemo(
@@ -94,11 +106,7 @@ export const InventoryScreen: React.FC = () => {
   const filteredInventory = useMemo(() => {
     const q = search.trim().toLowerCase();
     return state.inventory.filter((item) => {
-      const matchesQuery =
-        !q ||
-        item.name.toLowerCase().includes(q) ||
-        item.location.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q);
+      const matchesQuery = !q || item.name.toLowerCase().includes(q);
       const matchesCat =
         categoryFilter === 'Todas' || item.category === categoryFilter;
       const matchesStatus =
@@ -119,10 +127,10 @@ export const InventoryScreen: React.FC = () => {
     setEditingItemId(undefined);
     setItemName('');
     setItemCategory('Instrumentación');
-    setItemQty('10');
-    setItemAvail('10');
-    setItemMin('3');
-    setItemLocation('Armario A1');
+    setItemQty('');
+    setItemAvail('');
+    setItemMin('');
+    setItemLocation('');
     setItemError(null);
     setItemModalVisible(true);
   };
@@ -140,6 +148,10 @@ export const InventoryScreen: React.FC = () => {
   };
 
   const handleSaveItem = () => {
+    if (!itemQty.trim() || !itemAvail.trim() || !itemMin.trim()) {
+      setItemError('Indica total, disponible y stock mínimo.');
+      return;
+    }
     const existing = state.inventory.find((i) => i.id === editingItemId);
     const qty = parseInt(itemQty, 10) || 0;
     const avail = parseInt(itemAvail, 10) || 0;
@@ -168,21 +180,25 @@ export const InventoryScreen: React.FC = () => {
       deleteInventoryItem(item.id);
       return;
     }
-    Alert.alert('Dar de baja material', `¿Eliminar "${item.name}" del inventario?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: () => deleteInventoryItem(item.id),
-      },
-    ]);
+    Alert.alert(
+      'Dar de baja material',
+      `¿Eliminar "${item.name}" del inventario?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () => deleteInventoryItem(item.id),
+        },
+      ]
+    );
   };
 
   const openLoanModal = (item: InventoryItem) => {
     setLoanModalItem(item);
     setBorrowerName(currentUser.name);
     setLoanQty('1');
-    setLoanSubject(SUBJECT_CATALOG[0]);
+    setLoanSubject('');
     setLoanError(null);
   };
 
@@ -310,6 +326,7 @@ export const InventoryScreen: React.FC = () => {
               icon="swap-horizontal"
               variant="secondary"
               compact
+              style={styles.itemAction}
               disabled={item.availableQuantity <= 0}
               onPress={() => openLoanModal(item)}
             />
@@ -318,6 +335,7 @@ export const InventoryScreen: React.FC = () => {
               icon="build-outline"
               variant="warning"
               compact
+              style={styles.itemAction}
               onPress={() => openDefectiveModal(item)}
             />
             {isAdmin ? (
@@ -327,6 +345,7 @@ export const InventoryScreen: React.FC = () => {
                   icon="create-outline"
                   variant="secondary"
                   compact
+                  style={styles.itemAction}
                   onPress={() => openEditItem(item)}
                 />
                 <ActionButton
@@ -334,6 +353,7 @@ export const InventoryScreen: React.FC = () => {
                   icon="trash-outline"
                   variant="danger"
                   compact
+                  style={styles.itemAction}
                   onPress={() => confirmDeleteItem(item)}
                 />
               </>
@@ -409,16 +429,6 @@ export const InventoryScreen: React.FC = () => {
 
       {activeTab === 'materiales' ? (
         <>
-          {lowStockItems.length > 0 ? (
-            <View style={styles.globalLowBanner}>
-              <Ionicons name="alert-circle" size={16} color={COLORS.warning} />
-              <Text style={styles.globalLowText}>
-                {lowStockItems.length} material(es) con stock bajo:{' '}
-                {lowStockItems.map((i) => i.name).join(', ')}
-              </Text>
-            </View>
-          ) : null}
-
           <View style={styles.searchRow}>
             <View style={styles.searchBox}>
               <Ionicons name="search" size={16} color={COLORS.textMuted} />
@@ -426,7 +436,7 @@ export const InventoryScreen: React.FC = () => {
                 style={styles.searchInput}
                 value={search}
                 onChangeText={setSearch}
-                placeholder="Buscar material o ubicación..."
+                placeholder="Buscar por nombre..."
                 placeholderTextColor={COLORS.textMuted}
               />
             </View>
@@ -493,14 +503,38 @@ export const InventoryScreen: React.FC = () => {
 
           <FlatList
             data={filteredInventory}
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={
+              lowStockItems.length > 0 ? (
+                <View style={styles.globalLowBanner}>
+                  <Ionicons
+                    name="alert-circle"
+                    size={16}
+                    color={COLORS.warning}
+                  />
+                  <Text style={styles.globalLowText} numberOfLines={2}>
+                    {lowStockItems.length} material(es) con stock bajo:{' '}
+                    {lowStockItems.map((i) => i.name).join(', ')}
+                  </Text>
+                </View>
+              ) : undefined
+            }
             keyExtractor={(item) => item.id}
             renderItem={renderItemCard}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
               <EmptyState
                 icon="cube-outline"
-                title="Sin resultados"
-                subtitle="Prueba a cambiar la búsqueda o los filtros de inventario."
+                title={
+                  state.inventory.length === 0
+                    ? 'Inventario vacío'
+                    : 'Sin resultados'
+                }
+                subtitle={
+                  state.inventory.length === 0
+                    ? 'El administrador puede añadir materiales con el botón Alta.'
+                    : 'Prueba a cambiar la búsqueda o los filtros de inventario.'
+                }
               />
             }
           />
@@ -523,18 +557,29 @@ export const InventoryScreen: React.FC = () => {
         />
       ) : null}
 
-      {activeTab === 'asignaturas' ? (
-        <ScrollView contentContainerStyle={styles.listContent}>
+      {activeTab === 'asignaturas' && subjects.length === 0 ? (
+        <EmptyState
+          icon="school-outline"
+          title="Sin asignaturas"
+          subtitle="Las asignaturas aparecen aquí al crear un turno docente."
+        />
+      ) : null}
+
+      {activeTab === 'asignaturas' && subjects.length > 0 ? (
+        <ScrollView
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.fieldLabel}>Selecciona asignatura:</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             style={{ marginBottom: 8 }}
           >
-            {SUBJECT_CATALOG.map((subj) => (
+            {subjects.map((subj) => (
               <TouchableOpacity
                 key={subj}
-                onPress={() => setSelectedSubject(subj)}
+                onPress={() => setPickedSubject(subj)}
                 style={[
                   styles.filterChip,
                   selectedSubject === subj && styles.filterChipActive,
@@ -563,8 +608,8 @@ export const InventoryScreen: React.FC = () => {
                 icon="add"
                 compact
                 onPress={() => {
-                  setReqItemId(state.inventory[0]?.id ?? '');
-                  setReqQty('4');
+                  setReqItemId('');
+                  setReqQty('');
                   setReqError(null);
                   setReqModalVisible(true);
                 }}
@@ -598,7 +643,9 @@ export const InventoryScreen: React.FC = () => {
                     <StatusBadge
                       label={enough ? 'Stock OK' : 'Falta stock'}
                       color={enough ? COLORS.success : COLORS.danger}
-                      bgColor={enough ? COLORS.successLight : COLORS.dangerLight}
+                      bgColor={
+                        enough ? COLORS.successLight : COLORS.dangerLight
+                      }
                     />
                   </View>
                   {canManageOps ? (
@@ -617,293 +664,256 @@ export const InventoryScreen: React.FC = () => {
       ) : null}
 
       {/* Modal Alta / Edición de Material */}
-      <Modal
+      <SheetModal
         visible={itemModalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setItemModalVisible(false)}
+        onClose={() => setItemModalVisible(false)}
+        title={editingItemId ? 'Modificar material' : 'Alta de material'}
+        error={itemError}
+        footer={
+          <>
+            {' '}
+            <ActionButton
+              title="Cancelar"
+              variant="secondary"
+              onPress={() => setItemModalVisible(false)}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              title="Guardar"
+              onPress={handleSaveItem}
+              style={{ flex: 1 }}
+            />
+          </>
+        }
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalOverlay}
-        >
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {editingItemId ? 'Modificar material' : 'Alta de material'}
+        <Text style={styles.fieldLabel}>Nombre del elemento</Text>
+        <TextInput
+          style={styles.input}
+          value={itemName}
+          onChangeText={setItemName}
+          placeholder="Ej. Generador de funciones"
+          placeholderTextColor={COLORS.textMuted}
+        />
+
+        <Text style={styles.fieldLabel}>Categoría</Text>
+        <View style={styles.chipsWrap}>
+          {INVENTORY_CATEGORIES.map((cat) => (
+            <TouchableOpacity
+              key={cat}
+              onPress={() => setItemCategory(cat)}
+              style={[
+                styles.filterChip,
+                itemCategory === cat && styles.filterChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  itemCategory === cat && styles.filterChipTextActive,
+                ]}
+              >
+                {cat}
               </Text>
-              <TouchableOpacity onPress={() => setItemModalVisible(false)}>
-                <Ionicons name="close" size={24} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView>
-              <Text style={styles.fieldLabel}>Nombre del elemento</Text>
-              <TextInput
-                style={styles.input}
-                value={itemName}
-                onChangeText={setItemName}
-                placeholder="Ej. Generador de funciones"
-              />
+            </TouchableOpacity>
+          ))}
+        </View>
 
-              <Text style={styles.fieldLabel}>Categoría</Text>
-              <View style={styles.chipsWrap}>
-                {INVENTORY_CATEGORIES.map((cat) => (
-                  <TouchableOpacity
-                    key={cat}
-                    onPress={() => setItemCategory(cat)}
-                    style={[
-                      styles.filterChip,
-                      itemCategory === cat && styles.filterChipActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        itemCategory === cat && styles.filterChipTextActive,
-                      ]}
-                    >
-                      {cat}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <View style={styles.rowInputs}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Total</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={itemQty}
-                    onChangeText={setItemQty}
-                    keyboardType="number-pad"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Disponible</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={itemAvail}
-                    onChangeText={setItemAvail}
-                    keyboardType="number-pad"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Stock mín.</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={itemMin}
-                    onChangeText={setItemMin}
-                    keyboardType="number-pad"
-                  />
-                </View>
-              </View>
-
-              <Text style={styles.fieldLabel}>Ubicación</Text>
-              <TextInput
-                style={styles.input}
-                value={itemLocation}
-                onChangeText={setItemLocation}
-                placeholder="Ej. Armario B2"
-              />
-
-              {itemError ? (
-                <Text style={styles.errorText}>{itemError}</Text>
-              ) : null}
-
-              <View style={styles.modalFooter}>
-                <ActionButton
-                  title="Cancelar"
-                  variant="secondary"
-                  onPress={() => setItemModalVisible(false)}
-                  style={{ flex: 1 }}
-                />
-                <ActionButton
-                  title="Guardar"
-                  onPress={handleSaveItem}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </ScrollView>
+        <View style={styles.rowInputs}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.fieldLabel}>Total</Text>
+            <TextInput
+              style={styles.input}
+              value={itemQty}
+              onChangeText={setItemQty}
+              keyboardType="number-pad"
+            />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.fieldLabel}>Disponible</Text>
+            <TextInput
+              style={styles.input}
+              value={itemAvail}
+              onChangeText={setItemAvail}
+              keyboardType="number-pad"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.fieldLabel}>Stock mín.</Text>
+            <TextInput
+              style={styles.input}
+              value={itemMin}
+              onChangeText={setItemMin}
+              keyboardType="number-pad"
+            />
+          </View>
+        </View>
+
+        <Text style={styles.fieldLabel}>Ubicación</Text>
+        <TextInput
+          style={styles.input}
+          value={itemLocation}
+          onChangeText={setItemLocation}
+          placeholder="Ej. Armario B2"
+          placeholderTextColor={COLORS.textMuted}
+        />
+      </SheetModal>
 
       {/* Modal Préstamo */}
-      <Modal
+      <SheetModal
         visible={!!loanModalItem}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setLoanModalItem(null)}
+        onClose={() => setLoanModalItem(null)}
+        title={'Registrar préstamo'}
+        error={loanError}
+        footer={
+          <>
+            {' '}
+            <ActionButton
+              title="Cancelar"
+              variant="secondary"
+              onPress={() => setLoanModalItem(null)}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              title="Prestar"
+              onPress={handleConfirmLoan}
+              style={{ flex: 1 }}
+            />
+          </>
+        }
       >
-        <View style={styles.centerOverlay}>
-          <View style={styles.smallModal}>
-            <Text style={styles.modalTitle}>Registrar préstamo</Text>
-            <Text style={styles.modalSub}>{loanModalItem?.name}</Text>
+        <Text style={styles.modalSub}>{loanModalItem?.name}</Text>
 
-            <Text style={styles.fieldLabel}>Solicitante</Text>
-            <TextInput
-              style={styles.input}
-              value={borrowerName}
-              onChangeText={setBorrowerName}
-            />
+        <Text style={styles.fieldLabel}>Solicitante</Text>
+        <TextInput
+          style={styles.input}
+          value={borrowerName}
+          onChangeText={setBorrowerName}
+        />
 
-            <Text style={styles.fieldLabel}>
-              Cantidad (máx. {loanModalItem?.availableQuantity})
-            </Text>
-            <TextInput
-              style={styles.input}
-              value={loanQty}
-              onChangeText={setLoanQty}
-              keyboardType="number-pad"
-            />
+        <Text style={styles.fieldLabel}>
+          Cantidad (máx. {loanModalItem?.availableQuantity})
+        </Text>
+        <TextInput
+          style={styles.input}
+          value={loanQty}
+          onChangeText={setLoanQty}
+          keyboardType="number-pad"
+        />
 
-            <Text style={styles.fieldLabel}>Asignatura</Text>
-            <TextInput
-              style={styles.input}
-              value={loanSubject}
-              onChangeText={setLoanSubject}
-            />
-
-            {loanError ? (
-              <Text style={styles.errorText}>{loanError}</Text>
-            ) : null}
-
-            <View style={styles.modalFooter}>
-              <ActionButton
-                title="Cancelar"
-                variant="secondary"
-                onPress={() => setLoanModalItem(null)}
-                style={{ flex: 1 }}
-              />
-              <ActionButton
-                title="Prestar"
-                onPress={handleConfirmLoan}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
+        <Text style={styles.fieldLabel}>Asignatura</Text>
+        <TextInput
+          style={styles.input}
+          value={loanSubject}
+          onChangeText={setLoanSubject}
+          placeholder="Opcional"
+          placeholderTextColor={COLORS.textMuted}
+        />
+      </SheetModal>
 
       {/* Modal Defectuosos */}
-      <Modal
+      <SheetModal
         visible={!!defModalItem}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setDefModalItem(null)}
+        onClose={() => setDefModalItem(null)}
+        title={'Unidades defectuosas'}
+        error={defError}
+        footer={
+          <>
+            {' '}
+            <ActionButton
+              title="Cancelar"
+              variant="secondary"
+              onPress={() => setDefModalItem(null)}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              title="Actualizar"
+              onPress={handleSaveDefective}
+              style={{ flex: 1 }}
+            />
+          </>
+        }
       >
-        <View style={styles.centerOverlay}>
-          <View style={styles.smallModal}>
-            <Text style={styles.modalTitle}>Unidades defectuosas</Text>
-            <Text style={styles.modalSub}>{defModalItem?.name}</Text>
+        <Text style={styles.modalSub}>{defModalItem?.name}</Text>
 
-            <Text style={styles.fieldLabel}>
-              Cantidad defectuosa (0 - {defModalItem?.quantity})
-            </Text>
-            <TextInput
-              style={styles.input}
-              value={defCount}
-              onChangeText={setDefCount}
-              keyboardType="number-pad"
-            />
+        <Text style={styles.fieldLabel}>
+          Cantidad defectuosa (0 - {defModalItem?.quantity})
+        </Text>
+        <TextInput
+          style={styles.input}
+          value={defCount}
+          onChangeText={setDefCount}
+          keyboardType="number-pad"
+        />
 
-            <Text style={styles.fieldLabel}>Observaciones de fallo</Text>
-            <TextInput
-              style={styles.input}
-              value={defNotes}
-              onChangeText={setDefNotes}
-              placeholder="Ej. Conector dañado o calibración fallida"
-            />
-
-            {defError ? <Text style={styles.errorText}>{defError}</Text> : null}
-
-            <View style={styles.modalFooter}>
-              <ActionButton
-                title="Cancelar"
-                variant="secondary"
-                onPress={() => setDefModalItem(null)}
-                style={{ flex: 1 }}
-              />
-              <ActionButton
-                title="Actualizar"
-                onPress={handleSaveDefective}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
+        <Text style={styles.fieldLabel}>Observaciones de fallo</Text>
+        <TextInput
+          style={styles.input}
+          value={defNotes}
+          onChangeText={setDefNotes}
+          placeholder="Ej. Conector dañado o calibración fallida"
+          placeholderTextColor={COLORS.textMuted}
+        />
+      </SheetModal>
 
       {/* Modal Añadir Material Requerido por Asignatura */}
-      <Modal
+      <SheetModal
         visible={reqModalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setReqModalVisible(false)}
+        onClose={() => setReqModalVisible(false)}
+        title={`Necesidad de stock · ${selectedSubject}`}
+        error={reqError}
+        footer={
+          <>
+            {' '}
+            <ActionButton
+              title="Cancelar"
+              variant="secondary"
+              onPress={() => setReqModalVisible(false)}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              title="Guardar requisito"
+              onPress={handleSaveRequirement}
+              style={{ flex: 1 }}
+            />
+          </>
+        }
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                Necesidad de stock · {selectedSubject}
+        <Text style={styles.fieldLabel}>Material</Text>
+        {state.inventory.length === 0 ? (
+          <Text style={styles.modalSub}>
+            No hay materiales. Da de alta uno en la pestaña Materiales.
+          </Text>
+        ) : null}
+        <View style={styles.chipsWrap}>
+          {state.inventory.map((inv) => (
+            <TouchableOpacity
+              key={inv.id}
+              onPress={() => setReqItemId(inv.id)}
+              style={[
+                styles.filterChip,
+                reqItemId === inv.id && styles.filterChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  reqItemId === inv.id && styles.filterChipTextActive,
+                ]}
+              >
+                {inv.name}
               </Text>
-              <TouchableOpacity onPress={() => setReqModalVisible(false)}>
-                <Ionicons name="close" size={24} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView>
-              <Text style={styles.fieldLabel}>Material</Text>
-              <View style={styles.chipsWrap}>
-                {state.inventory.map((inv) => (
-                  <TouchableOpacity
-                    key={inv.id}
-                    onPress={() => setReqItemId(inv.id)}
-                    style={[
-                      styles.filterChip,
-                      reqItemId === inv.id && styles.filterChipActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        reqItemId === inv.id && styles.filterChipTextActive,
-                      ]}
-                    >
-                      {inv.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <Text style={styles.fieldLabel}>Cantidad necesaria</Text>
-              <TextInput
-                style={styles.input}
-                value={reqQty}
-                onChangeText={setReqQty}
-                keyboardType="number-pad"
-              />
-
-              {reqError ? (
-                <Text style={styles.errorText}>{reqError}</Text>
-              ) : null}
-
-              <View style={styles.modalFooter}>
-                <ActionButton
-                  title="Cancelar"
-                  variant="secondary"
-                  onPress={() => setReqModalVisible(false)}
-                  style={{ flex: 1 }}
-                />
-                <ActionButton
-                  title="Guardar requisito"
-                  onPress={handleSaveRequirement}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </ScrollView>
-          </View>
+            </TouchableOpacity>
+          ))}
         </View>
-      </Modal>
+
+        <Text style={styles.fieldLabel}>Cantidad necesaria</Text>
+        <TextInput
+          style={styles.input}
+          value={reqQty}
+          onChangeText={setReqQty}
+          keyboardType="number-pad"
+        />
+      </SheetModal>
     </View>
   );
 };
@@ -923,7 +933,7 @@ const styles = StyleSheet.create({
   },
   subNavBtn: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 10,
     alignItems: 'center',
     borderRadius: 8,
   },
@@ -931,7 +941,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   subNavText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
@@ -943,14 +953,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: COLORS.warningLight,
-    marginHorizontal: 12,
-    marginBottom: 8,
     padding: 10,
     borderRadius: 10,
   },
   globalLowText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.warning,
   },
@@ -973,12 +981,13 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 8,
-    fontSize: 13,
+    paddingVertical: 10,
+    fontSize: 16,
     color: COLORS.text,
   },
   filterBar: {
-    maxHeight: 44,
+    flexGrow: 0,
+    flexShrink: 0,
     marginTop: 8,
   },
   filterContent: {
@@ -987,8 +996,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   filterChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -999,7 +1008,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   filterChipText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.text,
   },
@@ -1014,8 +1023,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   statusChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 8,
     backgroundColor: '#E2E8F0',
   },
@@ -1023,7 +1032,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryDark,
   },
   statusChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
@@ -1050,7 +1059,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   itemCategory: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
@@ -1073,7 +1082,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   metricLbl: {
-    fontSize: 10,
+    fontSize: 11,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
@@ -1086,12 +1095,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   lowWarningText: {
-    fontSize: 11,
+    flex: 1,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.warning,
   },
   defNoteText: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.danger,
     fontStyle: 'italic',
   },
@@ -1100,8 +1110,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
+  itemAction: {
+    flexGrow: 1,
+    flexBasis: '45%',
+  },
   loanDateText: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textSecondary,
   },
   subjHeader: {
@@ -1117,29 +1131,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.text,
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 32, 56, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 18,
-    maxHeight: '88%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
   modalSub: {
     fontSize: 13,
     fontWeight: '700',
@@ -1147,7 +1138,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
     marginTop: 10,
@@ -1158,8 +1149,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
+    paddingVertical: 11,
+    fontSize: 16,
     color: COLORS.text,
     backgroundColor: COLORS.surfaceAlt,
   },
@@ -1171,28 +1162,5 @@ const styles = StyleSheet.create({
   rowInputs: {
     flexDirection: 'row',
     gap: 8,
-  },
-  errorText: {
-    color: COLORS.danger,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 10,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  centerOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 32, 56, 0.5)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  smallModal: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 18,
   },
 });

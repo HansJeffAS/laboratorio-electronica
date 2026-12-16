@@ -2,8 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -18,25 +16,22 @@ import {
   ActionButton,
   EmptyState,
   SectionCard,
+  SheetModal,
   StatusBadge,
 } from '../components/CommonUI';
-import { SUBJECT_CATALOG } from '../data/seedData';
 import { COLORS } from '../theme/colors';
-import {
-  ClassShift,
-  DAYS_OF_WEEK,
-  DayOfWeek,
-  TIME_SLOTS,
-} from '../types/lab';
+import { ClassShift, DAYS_OF_WEEK, DayOfWeek, TIME_SLOTS } from '../types/lab';
 import {
   findOverlappingShift,
+  getSubjects,
   isValidTimeFormat,
   timeToMinutes,
 } from '../utils/labHelpers';
 
 export const ShiftsScreen: React.FC = () => {
   const { state, currentUser, saveShift, deleteShift } = useLab();
-  const canManage = currentUser.role === 'admin' || currentUser.role === 'profesor';
+  const canManage =
+    currentUser.role === 'admin' || currentUser.role === 'profesor';
 
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>('Lunes');
   const [viewMode, setViewMode] = useState<'dia' | 'semana'>('dia');
@@ -44,15 +39,20 @@ export const ShiftsScreen: React.FC = () => {
   // Estado del modal de creación/edición
   const [modalVisible, setModalVisible] = useState(false);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
-  const [subject, setSubject] = useState(SUBJECT_CATALOG[0]);
+  const [subject, setSubject] = useState('');
   const [professor, setProfessor] = useState('');
-  const [group, setGroup] = useState('Grupo A');
+  const [group, setGroup] = useState('');
   const [day, setDay] = useState<DayOfWeek>('Lunes');
-  const [startTime, setStartTime] = useState('10:00');
-  const [endTime, setEndTime] = useState('12:00');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [workstationIds, setWorkstationIds] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  const subjects = useMemo(
+    () => getSubjects(state.shifts, state.subjectRequirements),
+    [state.shifts, state.subjectRequirements]
+  );
 
   const dayShifts = useMemo(() => {
     return state.shifts
@@ -67,19 +67,23 @@ export const ShiftsScreen: React.FC = () => {
     if (timeToMinutes(startTime) >= timeToMinutes(endTime)) {
       return undefined;
     }
-    return findOverlappingShift(state.shifts, day, startTime, endTime, editingId);
+    return findOverlappingShift(
+      state.shifts,
+      day,
+      startTime,
+      endTime,
+      editingId
+    );
   }, [state.shifts, day, startTime, endTime, editingId]);
 
   const openCreateModal = () => {
     setEditingId(undefined);
-    setSubject(SUBJECT_CATALOG[0]);
-    setProfessor(
-      currentUser.role === 'profesor' ? currentUser.name : 'Dra. Elena Ruiz'
-    );
-    setGroup('Grupo A');
+    setSubject('');
+    setProfessor(currentUser.role === 'profesor' ? currentUser.name : '');
+    setGroup('');
     setDay(selectedDay);
-    setStartTime('10:00');
-    setEndTime('12:00');
+    setStartTime('');
+    setEndTime('');
     setWorkstationIds([]);
     setNotes('');
     setFormError(null);
@@ -168,13 +172,21 @@ export const ShiftsScreen: React.FC = () => {
 
         <Text style={styles.shiftSubject}>{item.subject}</Text>
         <View style={styles.metaRow}>
-          <Ionicons name="person-outline" size={14} color={COLORS.textSecondary} />
+          <Ionicons
+            name="person-outline"
+            size={14}
+            color={COLORS.textSecondary}
+          />
           <Text style={styles.metaText}>{item.professor}</Text>
         </View>
 
         {assignedCodes.length > 0 ? (
           <View style={styles.metaRow}>
-            <Ionicons name="hardware-chip-outline" size={14} color={COLORS.textSecondary} />
+            <Ionicons
+              name="hardware-chip-outline"
+              size={14}
+              color={COLORS.textSecondary}
+            />
             <Text style={styles.metaText}>
               Puestos: {assignedCodes.join(', ')}
             </Text>
@@ -239,7 +251,7 @@ export const ShiftsScreen: React.FC = () => {
                 viewMode === 'semana' && styles.segmentTextActive,
               ]}
             >
-              Vista semanal
+              Semana
             </Text>
           </TouchableOpacity>
         </View>
@@ -281,10 +293,7 @@ export const ShiftsScreen: React.FC = () => {
                     {d}
                   </Text>
                   <Text
-                    style={[
-                      styles.dayCount,
-                      active && styles.dayCountActive,
-                    ]}
+                    style={[styles.dayCount, active && styles.dayCountActive]}
                   >
                     {count}
                   </Text>
@@ -314,7 +323,8 @@ export const ShiftsScreen: React.FC = () => {
             const shiftsForDay = state.shifts
               .filter((s) => s.day === d)
               .sort(
-                (a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime)
+                (a, b) =>
+                  timeToMinutes(a.startTime) - timeToMinutes(b.startTime)
               );
             return (
               <SectionCard key={d} style={styles.weekDayCard}>
@@ -326,7 +336,8 @@ export const ShiftsScreen: React.FC = () => {
                 </View>
                 {shiftsForDay.length === 0 ? (
                   <Text style={styles.weekEmptyText}>
-                    Sin docencia programada (todo el día disponible en acceso libre)
+                    Sin docencia programada (todo el día disponible en acceso
+                    libre)
                   </Text>
                 ) : (
                   <View style={styles.weekItems}>
@@ -341,7 +352,9 @@ export const ShiftsScreen: React.FC = () => {
                           {s.startTime}-{s.endTime}
                         </Text>
                         <View style={styles.weekItemInfo}>
-                          <Text style={styles.weekItemSubject}>{s.subject}</Text>
+                          <Text style={styles.weekItemSubject}>
+                            {s.subject}
+                          </Text>
                           <Text style={styles.weekItemMeta}>
                             {s.professor} · {s.group}
                           </Text>
@@ -357,223 +370,207 @@ export const ShiftsScreen: React.FC = () => {
       )}
 
       {/* Modal Crear / Editar Turno */}
-      <Modal
+      <SheetModal
         visible={modalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setModalVisible(false)}
+        onClose={() => setModalVisible(false)}
+        title={editingId ? 'Editar turno fijo' : 'Nuevo turno fijo'}
+        error={formError}
+        footer={
+          <>
+            {' '}
+            <ActionButton
+              title="Cancelar"
+              variant="secondary"
+              onPress={() => setModalVisible(false)}
+              style={{ flex: 1 }}
+            />
+            <ActionButton
+              title="Guardar turno"
+              onPress={handleSave}
+              style={{ flex: 1 }}
+            />
+          </>
+        }
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalOverlay}
-        >
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {editingId ? 'Editar turno fijo' : 'Nuevo turno fijo'}
-              </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.fieldLabel}>Asignatura</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.chipRow}
+        <Text style={styles.fieldLabel}>Asignatura</Text>
+        {subjects.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipRow}
+            keyboardShouldPersistTaps="handled"
+          >
+            {subjects.map((subj) => (
+              <TouchableOpacity
+                key={subj}
+                onPress={() => setSubject(subj)}
+                style={[
+                  styles.selectChip,
+                  subject === subj && styles.selectChipActive,
+                ]}
               >
-                {SUBJECT_CATALOG.map((subj) => (
-                  <TouchableOpacity
-                    key={subj}
-                    onPress={() => setSubject(subj)}
-                    style={[
-                      styles.selectChip,
-                      subject === subj && styles.selectChipActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.selectChipText,
-                        subject === subj && styles.selectChipTextActive,
-                      ]}
-                    >
-                      {subj}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-              <TextInput
-                style={styles.input}
-                value={subject}
-                onChangeText={setSubject}
-                placeholder="Nombre de la asignatura"
-              />
+                <Text
+                  style={[
+                    styles.selectChipText,
+                    subject === subj && styles.selectChipTextActive,
+                  ]}
+                >
+                  {subj}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        ) : null}
+        <TextInput
+          style={styles.input}
+          value={subject}
+          onChangeText={setSubject}
+          placeholder="Nombre de la asignatura"
+          placeholderTextColor={COLORS.textMuted}
+        />
 
-              <Text style={styles.fieldLabel}>Profesor</Text>
-              <TextInput
-                style={styles.input}
-                value={professor}
-                onChangeText={setProfessor}
-                placeholder="Ej. Dra. Elena Ruiz"
-              />
+        <Text style={styles.fieldLabel}>Profesor</Text>
+        <TextInput
+          style={styles.input}
+          value={professor}
+          onChangeText={setProfessor}
+          placeholder="Nombre del profesor"
+          placeholderTextColor={COLORS.textMuted}
+        />
 
-              <Text style={styles.fieldLabel}>Grupo</Text>
-              <TextInput
-                style={styles.input}
-                value={group}
-                onChangeText={setGroup}
-                placeholder="Ej. Grupo A"
-              />
+        <Text style={styles.fieldLabel}>Grupo</Text>
+        <TextInput
+          style={styles.input}
+          value={group}
+          onChangeText={setGroup}
+          placeholder="Ej. Grupo A"
+          placeholderTextColor={COLORS.textMuted}
+        />
 
-              <Text style={styles.fieldLabel}>Día de la semana</Text>
-              <View style={styles.daysPickRow}>
-                {DAYS_OF_WEEK.map((d) => (
-                  <TouchableOpacity
-                    key={d}
-                    onPress={() => setDay(d)}
-                    style={[
-                      styles.selectChip,
-                      day === d && styles.selectChipActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.selectChipText,
-                        day === d && styles.selectChipTextActive,
-                      ]}
-                    >
-                      {d.slice(0, 3)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <Text style={styles.fieldLabel}>Franjas rápidas</Text>
-              <View style={styles.slotsPickRow}>
-                {TIME_SLOTS.map((slot) => {
-                  const active =
-                    startTime === slot.start && endTime === slot.end;
-                  return (
-                    <TouchableOpacity
-                      key={slot.label}
-                      onPress={() => {
-                        setStartTime(slot.start);
-                        setEndTime(slot.end);
-                      }}
-                      style={[
-                        styles.selectChip,
-                        active && styles.selectChipActive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.selectChipText,
-                          active && styles.selectChipTextActive,
-                        ]}
-                      >
-                        {slot.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <View style={styles.timeInputsRow}>
-                <View style={styles.timeCol}>
-                  <Text style={styles.fieldLabel}>Hora inicio (HH:MM)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={startTime}
-                    onChangeText={setStartTime}
-                    placeholder="08:00"
-                    maxLength={5}
-                  />
-                </View>
-                <View style={styles.timeCol}>
-                  <Text style={styles.fieldLabel}>Hora fin (HH:MM)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={endTime}
-                    onChangeText={setEndTime}
-                    placeholder="10:00"
-                    maxLength={5}
-                  />
-                </View>
-              </View>
-
-              {liveConflict ? (
-                <View style={styles.conflictBanner}>
-                  <Ionicons name="warning" size={18} color={COLORS.danger} />
-                  <Text style={styles.conflictText}>
-                    Solapamiento con "{liveConflict.subject}" ({liveConflict.startTime} -{' '}
-                    {liveConflict.endTime})
-                  </Text>
-                </View>
-              ) : null}
-
-              <Text style={styles.fieldLabel}>
-                Puestos asignados al turno (opcional)
+        <Text style={styles.fieldLabel}>Día de la semana</Text>
+        <View style={styles.daysPickRow}>
+          {DAYS_OF_WEEK.map((d) => (
+            <TouchableOpacity
+              key={d}
+              onPress={() => setDay(d)}
+              style={[styles.selectChip, day === d && styles.selectChipActive]}
+            >
+              <Text
+                style={[
+                  styles.selectChipText,
+                  day === d && styles.selectChipTextActive,
+                ]}
+              >
+                {d.slice(0, 3)}
               </Text>
-              <View style={styles.wsPickRow}>
-                {state.workstations.map((ws) => {
-                  const broken = ws.status === 'averiado';
-                  const picked = workstationIds.includes(ws.id);
-                  return (
-                    <TouchableOpacity
-                      key={ws.id}
-                      disabled={broken}
-                      onPress={() => toggleWorkstation(ws.id)}
-                      style={[
-                        styles.wsChip,
-                        picked && styles.wsChipActive,
-                        broken && styles.wsChipBroken,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.wsChipText,
-                          picked && styles.wsChipTextActive,
-                          broken && styles.wsChipTextBroken,
-                        ]}
-                      >
-                        {ws.code}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
 
-              <Text style={styles.fieldLabel}>Notas de práctica</Text>
-              <TextInput
-                style={styles.input}
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="Descripción breve de la sesión"
-              />
+        <Text style={styles.fieldLabel}>Franjas rápidas</Text>
+        <View style={styles.slotsPickRow}>
+          {TIME_SLOTS.map((slot) => {
+            const active = startTime === slot.start && endTime === slot.end;
+            return (
+              <TouchableOpacity
+                key={slot.label}
+                onPress={() => {
+                  setStartTime(slot.start);
+                  setEndTime(slot.end);
+                }}
+                style={[styles.selectChip, active && styles.selectChipActive]}
+              >
+                <Text
+                  style={[
+                    styles.selectChipText,
+                    active && styles.selectChipTextActive,
+                  ]}
+                >
+                  {slot.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-              {formError ? (
-                <Text style={styles.errorText}>{formError}</Text>
-              ) : null}
-
-              <View style={styles.modalFooter}>
-                <ActionButton
-                  title="Cancelar"
-                  variant="secondary"
-                  onPress={() => setModalVisible(false)}
-                  style={{ flex: 1 }}
-                />
-                <ActionButton
-                  title="Guardar turno"
-                  onPress={handleSave}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </ScrollView>
+        <View style={styles.timeInputsRow}>
+          <View style={styles.timeCol}>
+            <Text style={styles.fieldLabel}>Hora inicio (HH:MM)</Text>
+            <TextInput
+              style={styles.input}
+              value={startTime}
+              onChangeText={setStartTime}
+              placeholder="08:00"
+              placeholderTextColor={COLORS.textMuted}
+              maxLength={5}
+              keyboardType="numbers-and-punctuation"
+            />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+          <View style={styles.timeCol}>
+            <Text style={styles.fieldLabel}>Hora fin (HH:MM)</Text>
+            <TextInput
+              style={styles.input}
+              value={endTime}
+              onChangeText={setEndTime}
+              placeholder="10:00"
+              placeholderTextColor={COLORS.textMuted}
+              maxLength={5}
+              keyboardType="numbers-and-punctuation"
+            />
+          </View>
+        </View>
+
+        {liveConflict ? (
+          <View style={styles.conflictBanner}>
+            <Ionicons name="warning" size={18} color={COLORS.danger} />
+            <Text style={styles.conflictText}>
+              Solapamiento con "{liveConflict.subject}" (
+              {liveConflict.startTime} - {liveConflict.endTime})
+            </Text>
+          </View>
+        ) : null}
+
+        <Text style={styles.fieldLabel}>
+          Puestos asignados al turno (opcional)
+        </Text>
+        <View style={styles.wsPickRow}>
+          {state.workstations.map((ws) => {
+            const broken = ws.status === 'averiado';
+            const picked = workstationIds.includes(ws.id);
+            return (
+              <TouchableOpacity
+                key={ws.id}
+                disabled={broken}
+                onPress={() => toggleWorkstation(ws.id)}
+                style={[
+                  styles.wsChip,
+                  picked && styles.wsChipActive,
+                  broken && styles.wsChipBroken,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.wsChipText,
+                    picked && styles.wsChipTextActive,
+                    broken && styles.wsChipTextBroken,
+                  ]}
+                >
+                  {ws.code}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={styles.fieldLabel}>Notas de práctica</Text>
+        <TextInput
+          style={styles.input}
+          value={notes}
+          onChangeText={setNotes}
+          placeholder="Descripción breve de la sesión"
+          placeholderTextColor={COLORS.textMuted}
+        />
+      </SheetModal>
     </View>
   );
 };
@@ -601,7 +598,7 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 10,
     alignItems: 'center',
     borderRadius: 8,
   },
@@ -609,7 +606,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   segmentText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
@@ -617,7 +614,8 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
   daysBar: {
-    maxHeight: 54,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   daysBarContent: {
     paddingHorizontal: 16,
@@ -649,7 +647,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   dayCount: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.primary,
     backgroundColor: COLORS.primaryLight,
@@ -670,6 +668,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   shiftHeader: {
+    gap: 8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -684,7 +683,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   timePillText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
     color: COLORS.primary,
   },
@@ -699,11 +698,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   metaText: {
+    flex: 1,
     fontSize: 13,
     color: COLORS.textSecondary,
   },
   notesText: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textMuted,
     fontStyle: 'italic',
   },
@@ -731,12 +731,12 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
   weekDayCount: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
   weekEmptyText: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textMuted,
   },
   weekItems: {
@@ -753,10 +753,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   weekItemTime: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
     color: COLORS.primary,
-    width: 86,
+    width: 92,
   },
   weekItemInfo: {
     flex: 1,
@@ -767,34 +767,11 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   weekItemMeta: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 32, 56, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 18,
-    maxHeight: '90%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
     marginTop: 10,
@@ -805,8 +782,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
+    paddingVertical: 11,
+    fontSize: 16,
     color: COLORS.text,
     backgroundColor: COLORS.surfaceAlt,
   },
@@ -824,8 +801,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   selectChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -837,7 +814,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   selectChipText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.text,
   },
@@ -862,7 +839,7 @@ const styles = StyleSheet.create({
   },
   conflictText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.danger,
   },
@@ -873,8 +850,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   wsChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -889,7 +866,7 @@ const styles = StyleSheet.create({
     borderColor: '#FECACA',
   },
   wsChipText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.text,
   },
@@ -899,17 +876,5 @@ const styles = StyleSheet.create({
   wsChipTextBroken: {
     color: COLORS.danger,
     textDecorationLine: 'line-through',
-  },
-  errorText: {
-    color: COLORS.danger,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 10,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-    marginBottom: 12,
   },
 });

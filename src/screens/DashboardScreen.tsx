@@ -12,36 +12,48 @@ import { Ionicons } from '@expo/vector-icons';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import { useLab } from '../context/LabContext';
-import { ActionButton, RolePill, SectionCard, StatusBadge } from '../components/CommonUI';
+import {
+  ActionButton,
+  RolePill,
+  SectionCard,
+  StatusBadge,
+} from '../components/CommonUI';
 import { COLORS } from '../theme/colors';
 import { isLowStock } from '../utils/labHelpers';
 import { RootTabParamList } from '../navigation/AppNavigator';
 
 export const DashboardScreen: React.FC = () => {
   const navigation = useNavigation<BottomTabNavigationProp<RootTabParamList>>();
-  const { state, currentUser, users, setCurrentUserId, resetDemoData } = useLab();
+  const { state, currentUser, users, setCurrentUserId, clearAllData } =
+    useLab();
 
   const lowStockItems = state.inventory.filter(isLowStock);
   const activeLoans = state.loans.filter((l) => !l.returned);
   const openIncidents = state.incidents.filter((i) => i.status !== 'Resuelta');
-  const freeWorkstations = state.workstations.filter((w) => w.status === 'libre').length;
-  const brokenWorkstations = state.workstations.filter((w) => w.status === 'averiado').length;
+  const freeWorkstations = state.workstations.filter(
+    (w) => w.status === 'libre'
+  ).length;
+  const brokenWorkstations = state.workstations.filter(
+    (w) => w.status === 'averiado'
+  ).length;
 
   const handleReset = () => {
     if (Platform.OS === 'web') {
-      resetDemoData();
+      if (window.confirm('¿Borrar todos los datos? No se puede deshacer.')) {
+        clearAllData();
+      }
       return;
     }
     Alert.alert(
-      'Restaurar datos de ejemplo',
-      'Se restablecerán turnos, reservas, inventario, puestos e incidencias al estado inicial.',
+      'Borrar todos los datos',
+      'Se eliminarán turnos, reservas, inventario, préstamos e incidencias, y los puestos quedarán libres. No se puede deshacer.',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
-          text: 'Restaurar',
+          text: 'Borrar',
           style: 'destructive',
           onPress: () => {
-            resetDemoData();
+            clearAllData();
           },
         },
       ]
@@ -75,11 +87,17 @@ export const DashboardScreen: React.FC = () => {
         </View>
 
         <View style={styles.permissionBox}>
-          <Ionicons name="information-circle" size={16} color={COLORS.primary} />
+          <Ionicons
+            name="information-circle"
+            size={16}
+            color={COLORS.primary}
+          />
           <Text style={styles.permissionText}>{roleCapabilities}</Text>
         </View>
 
-        <Text style={styles.switchLabel}>Cambiar usuario / rol (modo demo):</Text>
+        <Text style={styles.switchLabel}>
+          Cambiar usuario / rol (modo demo):
+        </Text>
         <View style={styles.userList}>
           {users.map((user) => {
             const selected = user.id === currentUser.id;
@@ -106,8 +124,8 @@ export const DashboardScreen: React.FC = () => {
                   {user.role === 'admin'
                     ? 'Admin'
                     : user.role === 'profesor'
-                    ? 'Profesor'
-                    : 'Alumno'}
+                      ? 'Profesor'
+                      : 'Alumno'}
                 </Text>
               </TouchableOpacity>
             );
@@ -168,7 +186,10 @@ export const DashboardScreen: React.FC = () => {
               {activeLoans.length} préstamo(s) activos
             </Text>
           </View>
-          <TouchableOpacity onPress={() => navigation.navigate('Inventario')}>
+          <TouchableOpacity
+            hitSlop={12}
+            onPress={() => navigation.navigate('Inventario')}
+          >
             <Text style={styles.linkText}>Ver</Text>
           </TouchableOpacity>
         </View>
@@ -183,7 +204,10 @@ export const DashboardScreen: React.FC = () => {
               {brokenWorkstations} puesto(s) averiados
             </Text>
           </View>
-          <TouchableOpacity onPress={() => navigation.navigate('Puestos')}>
+          <TouchableOpacity
+            hitSlop={12}
+            onPress={() => navigation.navigate('Puestos')}
+          >
             <Text style={styles.linkText}>Revisar</Text>
           </TouchableOpacity>
         </View>
@@ -213,15 +237,18 @@ export const DashboardScreen: React.FC = () => {
           <Text style={styles.footerTitle}>Persistencia local activa</Text>
         </View>
         <Text style={styles.footerSubtitle}>
-          Todos los cambios se guardan automáticamente en el dispositivo con AsyncStorage.
+          Todos los cambios se guardan automáticamente en el dispositivo con
+          AsyncStorage.
         </Text>
-        <ActionButton
-          title="Restaurar datos de ejemplo"
-          variant="secondary"
-          icon="refresh"
-          onPress={handleReset}
-          compact
-        />
+        {currentUser.role === 'admin' ? (
+          <ActionButton
+            title="Borrar todos los datos"
+            variant="danger"
+            icon="trash-outline"
+            onPress={handleReset}
+            compact
+          />
+        ) : null}
       </SectionCard>
     </ScrollView>
   );
@@ -250,7 +277,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.primary,
     letterSpacing: 0.8,
@@ -276,12 +303,12 @@ const styles = StyleSheet.create({
   },
   permissionText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13,
     lineHeight: 17,
     color: COLORS.primaryDark,
   },
   switchLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
@@ -292,7 +319,7 @@ const styles = StyleSheet.create({
   },
   userChip: {
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 9,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -303,7 +330,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   userChipName: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.text,
   },
@@ -311,7 +338,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   userChipRole: {
-    fontSize: 10,
+    fontSize: 11,
     color: COLORS.textSecondary,
   },
   userChipRoleActive: {
@@ -345,7 +372,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   kpiLabel: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
@@ -377,7 +404,7 @@ const styles = StyleSheet.create({
     marginVertical: 10,
   },
   subListTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
     marginBottom: 6,
@@ -401,7 +428,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   footerSubtitle: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textSecondary,
     lineHeight: 17,
   },
