@@ -671,7 +671,6 @@ export const InventoryScreen: React.FC = () => {
         error={itemError}
         footer={
           <>
-            {' '}
             <ActionButton
               title="Cancelar"
               variant="secondary"
@@ -766,7 +765,6 @@ export const InventoryScreen: React.FC = () => {
         error={loanError}
         footer={
           <>
-            {' '}
             <ActionButton
               title="Cancelar"
               variant="secondary"
@@ -818,7 +816,6 @@ export const InventoryScreen: React.FC = () => {
         error={defError}
         footer={
           <>
-            {' '}
             <ActionButton
               title="Cancelar"
               variant="secondary"
@@ -863,7 +860,6 @@ export const InventoryScreen: React.FC = () => {
         error={reqError}
         footer={
           <>
-            {' '}
             <ActionButton
               title="Cancelar"
               variant="secondary"

@@ -377,7 +377,6 @@ export const ShiftsScreen: React.FC = () => {
         error={formError}
         footer={
           <>
-            {' '}
             <ActionButton
               title="Cancelar"
               variant="secondary"

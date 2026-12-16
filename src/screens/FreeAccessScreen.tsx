@@ -358,7 +358,6 @@ export const FreeAccessScreen: React.FC = () => {
         error={bookingError}
         footer={
           <>
-            {' '}
             <ActionButton
               title="Cancelar"
               variant="secondary"
@@ -375,7 +374,6 @@ export const FreeAccessScreen: React.FC = () => {
       >
         {bookingSlot ? (
           <>
-            {' '}
             <Text style={styles.bookingMeta}>
               {bookingSlot.day} · {bookingSlot.label}
             </Text>
@@ -437,7 +435,6 @@ export const FreeAccessScreen: React.FC = () => {
         error={capacityError}
         footer={
           <>
-            {' '}
             <ActionButton
               title="Cancelar"
               variant="secondary"

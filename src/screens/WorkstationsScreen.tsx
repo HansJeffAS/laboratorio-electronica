@@ -525,7 +525,6 @@ export const WorkstationsScreen: React.FC = () => {
         footer={
           incidentWs ? (
             <>
-              {' '}
               <ActionButton
                 title="Cancelar"
                 variant="secondary"
@@ -541,7 +540,6 @@ export const WorkstationsScreen: React.FC = () => {
             </>
           ) : selectedWs ? (
             <>
-              {' '}
               <ActionButton
                 title="Notificar incidencia en este puesto"
                 variant="danger"
@@ -555,7 +553,6 @@ export const WorkstationsScreen: React.FC = () => {
       >
         {incidentWs ? (
           <>
-            {' '}
             <Text style={styles.fieldLabel}>Título breve</Text>
             <TextInput
               style={styles.input}
@@ -598,7 +595,6 @@ export const WorkstationsScreen: React.FC = () => {
           </>
         ) : selectedWs ? (
           <>
-            {' '}
             <StatusBadge
               label={STATUS_CFG[selectedWs.status].label}
               color={STATUS_CFG[selectedWs.status].color}
@@ -711,7 +707,6 @@ export const WorkstationsScreen: React.FC = () => {
         title={`Parte ${editingTicket?.ticketCode ?? ''} · ${editingTicket?.workstationCode ?? ''}`}
         footer={
           <>
-            {' '}
             <ActionButton
               title="Cancelar"
               variant="secondary"
