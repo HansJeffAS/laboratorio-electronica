@@ -1,45 +1,43 @@
-# App de Gestión para Laboratorio de Electrónica (React Native + Expo)
+# Lab Electrónica
 
-Aplicación móvil multiplataforma (Android e iOS) desarrollada con **React Native**, **Expo**, **TypeScript**, **React Navigation** y persistencia local con **AsyncStorage** para la Práctica de Evaluación Continua 3.
+App móvil para Android e iOS que gestiona un laboratorio de electrónica: turnos, acceso libre, inventario y puestos de trabajo.
 
-## Roles de usuario incluidos
+Práctica de Evaluación Continua 3 · Diseño y despliegue de aplicaciones multiplataforma · UCJC
 
-Desde la pestaña **Inicio** se puede cambiar instantáneamente entre los tres perfiles del laboratorio:
+**Autores:** Santiago Vedia García y Hans Jefferson Arauco Sánchez
 
-- **Administrador (Técnico / Responsable)**: Control total sobre turnos, configuración de aforo máximo, altas/bajas/edición de inventario, préstamos, asignación de puestos y apertura/resolución de partes de reparación.
-- **Profesor**: Creación/edición de turnos fijos docentes, registro de préstamos y material defectuoso, definición de stock requerido por asignatura, asignación de puestos y notificación de incidencias.
-- **Alumno**: Consulta del horario semanal, reserva y cancelación de plazas/puestos en franjas de acceso libre, consulta de inventario y notificación de incidencias en puestos.
+## Tecnologías
 
-## Funcionalidades implementadas
+React Native 0.88, Expo 58, TypeScript, React Navigation, Context API y AsyncStorage.
 
-1. **Turnos de profesores y asignaturas (`src/screens/ShiftsScreen.tsx`)**
-   - Crear, editar y eliminar turnos fijos (`asignatura`, `profesor`, `grupo`, `día`, `franja horaria`, puestos asignados).
-   - Vista por día y vista semanal completa.
-   - Validación automática anti-solapamientos entre turnos.
-2. **Turnos de acceso libre (`src/screens/FreeAccessScreen.tsx`)**
-   - Cálculo dinámico de franjas libres sin clase docente.
-   - Reserva de plaza general o puesto concreto y cancelación de reserva.
-   - Control de aforo máximo configurable por el administrador.
-3. **Inventario (`src/screens/InventoryScreen.tsx`)**
-   - Listado con nombre, categoría, cantidad disponible/total, estado y ubicación.
-   - Alta, baja y modificación con búsqueda por texto y filtros por categoría/estado.
-   - Registro de préstamos y devoluciones, aviso automático de stock bajo y gestión de unidades defectuosas.
-   - Requisitos de material por asignatura con comparativa frente al stock disponible.
-4. **Puestos de trabajo (`src/screens/WorkstationsScreen.tsx`)**
-   - Mapa visual del laboratorio por bancos y vista en lista con estado (`libre`, `ocupado`, `reservado`, `averiado`).
-   - Asignación de puestos a turnos docentes o reservas de acceso libre.
-   - Notificación de incidencias en puestos y apertura/seguimiento/resolución de partes de reparación.
-
-## Cómo ejecutar el proyecto
+## Instalación
 
 ```bash
+git clone https://github.com/HansJeffAS/laboratorio-electr-nica.git
+cd laboratorio-electr-nica
 npm install
 npx expo start
 ```
 
-- Escanea el código QR con **Expo Go** en Android o iOS, o pulsa `a` (emulador Android) / `i` (simulador iOS).
-- Para comprobar tipos TypeScript:
+Escanea el código QR con Expo Go.
 
-```bash
-npx tsc --noEmit
-```
+## Funcionalidades
+
+- **Turnos:** crear, editar y eliminar, con vista por día y semanal. No permite solapamientos entre turnos.
+- **Acceso libre:** franjas sin clase, reserva de plaza o puesto, cancelación y aforo máximo.
+- **Inventario:** alta, baja y modificación, búsqueda por nombre y filtros. Préstamos, devoluciones, stock bajo, defectuosos y material por asignatura.
+- **Puestos:** mapa y lista con su estado, asignación a turnos o reservas, incidencias y partes de reparación.
+
+## Roles
+
+El usuario se cambia desde **Inicio**.
+
+- **Administrador:** acceso completo.
+- **Profesor:** gestiona turnos, préstamos, defectuosos, material por asignatura y asignación de puestos. Notifica incidencias.
+- **Alumno:** consulta, reserva en acceso libre y notifica incidencias.
+
+## Uso
+
+La app arranca sin datos, solo con 12 puestos y 5 usuarios de prueba. Empieza creando un turno y un material como administrador.
+
+Los datos se guardan en cada móvil y no se comparten entre dispositivos.
